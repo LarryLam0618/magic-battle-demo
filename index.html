@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>四元素魔法戰</title>
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="crosshair">
+  <svg viewBox="0 0 100 100" aria-hidden="true"><circle class="base" cx="50" cy="50" r="44" pathLength="100"/><circle id="ringFill" cx="50" cy="50" r="44" pathLength="100"/><circle id="ringOver" cx="50" cy="50" r="44" pathLength="100"/><path class="mk" d="M50 2v9M50 2v9"/></svg>
+  <b id="ringTier"></b>
+</div>
+<div id="whiteout"></div>
+<div id="cutin" aria-hidden="true"><div class="bars"></div><div class="title"><b id="cutName"></b><small id="cutSub"></small></div></div>
+<div id="combo" aria-hidden="true"><b id="comboN">0</b><span>連擊</span></div>
+<div id="peril"></div>
+<div id="hud">
+  <div class="face"><canvas id="hudFace" width="176" height="176"></canvas></div>
+  <div class="vitals">
+    <div class="bar hp"><div><i id="hpFill"></i></div><span><b id="hpText">100</b> HP</span></div>
+    <div class="bar mp"><div><i id="mpFill"></i></div><span><b id="mpText">100</b> MP</span></div>
+    <div class="tally"><b id="waveText">修行中</b><span>分數 <b id="scoreVal">0</b></span><span>擊倒 <b id="killVal">0</b></span></div>
+  </div>
+</div>
+<div id="topLine"><div id="status">準備中…</div><div id="hint"></div></div>
+<div id="bossBar"><div id="bossName">霜骸王</div><div class="bbar"><i id="bossFill"></i></div><div class="crack"><b>破綻</b><div><i id="crackFill"></i></div></div></div>
+<div id="kingCard" aria-hidden="true"><div><b>無字帝</b><i></i></div><small>長卷寫到呢度，夠喇。</small></div>
+<div id="banner"><div id="bannerMain"></div><div id="bannerSub"></div></div>
+<div id="elemWrap"><div id="skills"></div><div id="elems"></div></div>
+<div id="viewHint">V 切換視角</div>
+<button id="btnMapHud">地圖 M</button>
+<button id="skipTut">跳過修行</button>
+<div id="cam">
+  <video id="video" playsinline muted></video>
+  <canvas id="overlay"></canvas>
+  <div id="camLabel">手部追蹤</div>
+</div>
+
+<div id="start" class="screen">
+  <div class="title-card">
+    <h1><span>四元素</span><span>魔法戰</span></h1>
+    <p class="tag">無詠唱。一隻手，四種元素。</p>
+    <div id="mobileNote"></div>
+    <div class="heroPick" role="group" aria-label="揀角色">
+      <button data-hero="him" aria-pressed="true"><i></i><span><b>男執筆人</b>白毛筆，浸咗墨</span></button>
+      <button data-hero="her" aria-pressed="false"><i></i><span><b>女執筆人</b>一方墨，蓋朱砂印</span></button>
+    </div>
+    <div class="go">
+      <button id="btnCam" class="primary" disabled>用手施法（開 Webcam）</button>
+      <button id="btnMouse" class="secondary" disabled>用滑鼠玩</button>
+    </div>
+    <div id="loading">載入角色同魔物中…</div>
+    <nav>
+      <details name="menu"><summary>點樣玩</summary>
+        <table>
+          <tr><th></th><th>手勢</th><th>鍵盤滑鼠</th></tr>
+          <tr><th>施法</th><td>右手張開儲氣，握拳或推掌發射</td><td>按住空白鍵或左鍵，放手發射</td></tr>
+          <tr><th>轉屬性</th><td>左手舉 1 至 4 隻手指：水、火、土、風</td><td>1、2、3、4</td></tr>
+          <tr><th>上級魔法</th><td>儲滿再撐 1 秒先放手</td><td>同左，要 35 MP</td></tr>
+          <tr><th>走位閃避</th><td>好似搖桿咁：前傾行前、後仰行後、側身行兩邊，坐直就停；快速一側就閃避。手指住邊，就行去邊</td><td>W、A、S、D；Shift。坐姿記錯咗就撳 C</td></tr>
+          <tr><th>飛行</th><td>掌心向上，手指打橫，好似托住嘢拎起咁。停定唔好郁就會一路升；收返隻手就慢慢滑翔落嚟</td><td>按住 X</td></tr>
+          <tr><th>雷擊</th><td>右手食指指住再一揮</td><td>G</td></tr>
+          <tr><th>護盾</th><td>左手五指全開</td><td>按住右鍵</td></tr>
+          <tr><th>石牆</th><td>雙手一齊向下壓</td><td>F</td></tr>
+          <tr><th>冰霜</th><td>右手爪形</td><td>按住 E</td></tr>
+          <tr><th>墨刃</th><td>右手食指加中指，喺空中寫字：寫成點，斬出去就係嗰個形狀。放低手指係提筆，好快再舉起就寫下一筆</td><td>按住 Q 拖滑鼠寫一筆，放開再撳寫下一筆</td></tr>
+          <tr><th>神犬</th><td>右手扮狗仔：食指同尾指豎起做耳仔，中指、無名指同拇指掂埋做嘴</td><td>R</td></tr>
+          <tr><th>天雷</th><td>右手食指指天再向下劈</td><td>T</td></tr>
+        </table>
+        <p>魔物身上發光嘅顏色，就係佢怕嘅屬性，打中雙倍傷害。兩種屬性連住打會有<b>元素反應</b>：水加雷「感電」、火加風「炎嵐」、水加火「蒸氣爆發」、冰加土「碎冰」、火加雷「雷爆」、水加冰「冰封」。被打中前一刻閃避，時間會變慢兼回 MP。</p>
+      </details>
+      <details name="menu"><summary>設定</summary>
+        <div class="opt">
+          <label><input type="checkbox" id="skipTutChk"> 跳過修行教學</label>
+          <label><input type="checkbox" id="walkChk"> 自由走動（試玩，熄咗就只行左右）</label>
+          <label><input type="checkbox" id="calmChk"> 減少閃光同速度線</label>
+          <label><input type="checkbox" id="fpsChk"> 顯示 FPS</label>
+          <label>畫質 <select id="qualitySel"><option value="high">高</option><option value="medium">中</option></select></label>
+        </div>
+        <div class="vrmBox">
+          <label class="vrmBtn">載入自己嘅 VRM 角色<input type="file" id="vrmFile" accept=".vrm" hidden></label>
+          <div id="vrmStatus">用 VRoid Studio 匯出 .vrm，揀檔案或者直接拖入視窗。</div>
+        </div>
+      </details>
+      <button id="btnLook" class="link">角色外觀</button>
+      <button id="btnCredits" class="link">製作名單</button>
+    </nav>
+    <p class="warn">有強烈閃光效果。對閃光敏感嘅話，請喺設定開啟「減少閃光」。</p>
+  </div>
+</div>
+<div id="editor" class="screen">
+  <div class="card">
+    <h2>角色外觀</h2>
+    <div id="edRows"></div>
+    <div id="edNote"></div>
+    <button id="edReset" class="secondary">還原預設</button><button id="edDone" class="primary">完成</button>
+  </div>
+</div>
+<div id="credits" class="screen">
+  <div class="card">
+    <h2>製作名單</h2>
+    <div class="creditList">
+      <h3>3D 素材（全部 CC0 公有領域）</h3>
+      <p><b>Quaternius</b> — Stylized Nature MegaKit（樹、花、石頭）、RPG Characters、Ultimate Animated Animals（鹿）<br><a href="https://quaternius.com" target="_blank" rel="noopener">quaternius.com</a></p>
+      <p><b>pixiv／VRoid</b> — Sakurada Fumiriya 同 Sendagaya Shibu（VRoid Studio 範例角色，做男女主角嘅身體底模；毛筆馬尾、斗篷、辮、山水裙、墨臂、墨環同配色係呢個遊戲自己整）</p>
+      <h3>函式庫</h3>
+      <p>Three.js（MIT）・Rapier 物理（Apache 2.0）・MediaPipe 手部同臉部追蹤（Apache 2.0）・three-vrm（MIT）</p>
+      <h3>其他</h3>
+      <p>魔物、天空、草地、斷崖、巨劍同所有筆觸都係用程式雕同畫出嚟。音效全部由程式即時合成。角色、魔物同場景設計都係原創。</p>
+    </div>
+    <button id="creditsDone" class="primary">返回</button>
+  </div>
+</div>
+<div id="end" class="screen">
+  <div class="card">
+    <p id="endPlace"></p>
+    <h1 id="endTitle">勝利</h1>
+    <p id="endGift"></p>
+    <div id="endStats"></div>
+    <button id="btnRetry" class="primary" style="display:none">再戰無字帝</button><button id="btnMap" class="primary">打開地圖</button><button id="btnAgain" class="secondary">再玩一次</button>
+  </div>
+</div>
+<div id="map">
+  <header><h2>天地長卷</h2><p>墨獸食晒天地嘅顏色。執起支筆，一個地方一個地方咁攞返。</p></header>
+  <div id="spots"></div>
+  <footer>
+    <ul id="gifts" aria-label="文房四寶"></ul>
+    <p id="mapSay" role="status"></p>
+    <div class="side"><button id="btnKing" class="secondary" style="display:none">直接挑戰無字帝</button><label><input type="checkbox" id="openAllChk"> 試玩：打開全部地方</label><button id="mapBack" class="secondary">返回戰鬥</button></div>
+  </footer>
+  <i id="mapBrush"></i>
+</div>
+<div id="veil"><b id="veilName"></b><p id="veilTale"></p></div>
+
+<script type="module">
+// The game is one module split across js/*.js for easier editing: the files are joined in this
+// order and run as a single module, so they share one scope exactly as the old single file did.
+// No build step: edit a file, reload the page.
+// Always pick up the latest stylesheet (the local server lets browsers cache it).
+document.querySelector('link[href^="css/style.css"]').href = `css/style.css?v=${Date.now()}`;
+const FILES = ["core.js", "icons.js", "render.js", "places.js", "paint.js", "world.js", "effects.js", "mirror.js", "scenery.js", "turf.js", "remains.js", "fx-audio.js", "vfx.js", "smoke.js", "stone.js", "spells.js", "homing.js", "beasts.js", "monsters.js", "wilds.js", "game.js", "gestures.js", "input.js", "gait.js", "character.js", "cast.js", "skills.js", "thunder.js", "blade.js", "rift.js", "boss.js", "town.js", "peak.js", "emperor.js", "cinema.js", "arcana.js", "reactions.js", "hero.js", "anime.js", "outfit.js", "hound.js", "bite.js", "movement.js", "flight.js", "duel.js", "perf.js", "debug.js", "map.js", "main.js"];
+const texts = await Promise.all(FILES.map(async (f) => {
+  const r = await fetch(`js/${f}`, { cache: 'no-cache' });
+  if (!r.ok) throw new Error(`Could not load js/${f} (${r.status})`);
+  return r.text();
+}));
+// Map a line of the joined module back to its file, so errors point at js/<file>:<line>.
+const starts = []; let line = 1;
+texts.forEach((t, i) => { starts.push([line, FILES[i]]); line += t.split('\n').length; });
+const where = (n) => { let hit = starts[0]; for (const s of starts) if (s[0] <= n) hit = s; return `js/${hit[1]}:${n - hit[0] + 1}`; };
+const url = URL.createObjectURL(new Blob([texts.join('\n') + '\n//# sourceURL=magic-battle-game.js'], { type: 'text/javascript' }));
+const fix = (txt) => String(txt).replace(/(?:blob:[^\s)]+|magic-battle-game\.js):(\d+)(?::\d+)?/g, (_, n) => where(+n));
+addEventListener('error', (e) => { if (e.lineno && /blob:|magic-battle-game/.test(e.filename || '')) console.error(`Game error at ${where(e.lineno)}: ${e.message}`); });
+addEventListener('unhandledrejection', (e) => { if (e.reason && e.reason.stack) console.error('Game error: ' + fix(e.reason.stack)); });
+window.__where = where;
+try { await import(url); }
+catch (e) { console.error('Game failed to start: ' + fix(e && e.stack || e)); const st = document.getElementById('status'); if (st) st.textContent = '載入失敗：' + (e && e.message || e); }
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+RPG Characters by Quaternius - CC0 1.0 (public domain)
+https://quaternius.com/packs/rpgcharacters.html
+
+Sakurada Fumiriya (VRoid Studio alpha sample model) - released by pixiv/VRoid under CC0
+https://opengameart.org/content/vroid-studio-cc0-models
+https://vroid.pixiv.help/hc/en-us/articles/4402614652569
+
+Sendagaya Shibu (VRoid Studio sample model), file shibu.vrm - licence written in the file: CC0, commercial use allowed, everyone may use it
+https://github.com/madjin/vrm-samples
