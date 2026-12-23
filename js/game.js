@@ -82,7 +82,7 @@ function clearBattlefield() {
   for (const sb of [...snowballs]) { if (sb.mesh.parent) { scene.remove(sb.mesh); scene.remove(sb.ring); } }
   snowballs.length = 0; hittables.length = 0;
   for (const w of walls) { physics.removeRigidBody(w.body); scene.remove(w.mesh); } walls.length = 0;
-  rebuildRuins(); resetBossArena(); clearArcana(); clearFoe();
+  rebuildRuins(); resetBossArena(); clearArcana(); clearFoe(); clearRival();
   resetMove();
   for (let i = physObjs.length - 1; i >= 0; i--) removePhysObj(i);
 }
@@ -128,7 +128,7 @@ function endTutorial() {
 $('skipTut').onclick = endTutorial;
 function startWave(i) {
   waveIdx = i; phase = 'wave';
-  const w = raids()[i]; spawnQueue = []; if (w.emp) { faceKing(); return; }
+  const w = raids()[i]; spawnQueue = []; if (w.emp) { faceKing(); return; } if (w.self) { faceSelf(); return; }
   for (const [type, n] of w.list) for (let k = 0; k < n; k++) spawnQueue.push(type);
   for (let k = spawnQueue.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [spawnQueue[k], spawnQueue[j]] = [spawnQueue[j], spawnQueue[k]]; }
   if (w.boss) spawnQueue.unshift(...(w.lead ? ['lead'] : spawnQueue.splice(spawnQueue.indexOf('yeti'), 1)));   // the one the others follow comes first
@@ -152,8 +152,8 @@ function updateFlow(dt) {
       if (m.def.boss) { bossRef = m; $('bossName').textContent = m.def.name; $('bossBar').style.display = 'block'; }
       spawnT = raids()[waveIdx].boss ? 3.5 : rand(0.9, 1.6);
     }
-    if (!spawnQueue.length && !monsters.some((m) => m.alive) && !foe.alive) {
-      if (waveIdx === raids().length - 1) { phase = 'over'; restT = foe.on ? 11 : place.now.finale || 1.5; }   // counted in the game's own time, so that opening the map meanwhile does no harm
+    if (!spawnQueue.length && !monsters.some((m) => m.alive) && !foe.alive && !rival.alive) {
+      if (waveIdx === raids().length - 1) { phase = 'over'; restT = foe.on ? 11 : rival.on ? 10.5 : place.now.finale || 1.5; }   // counted in the game's own time, so that opening the map meanwhile does no harm
       else { phase = 'rest'; restT = 5; const n = raids()[waveIdx + 1]; if (n.emp) { MOOD.target = 0; banner(n.label, n.hint, 4600); } else banner('擊退成功！', `下一波：${n.label}　${n.hint}`, 4200); }
     }
   } else if (phase === 'rest') {
@@ -170,8 +170,8 @@ function endGame(win) {
   if (win) sfxWin();
   const fav = stats.casts.indexOf(Math.max(...stats.casts));
   const mm = Math.floor(stats.time / 60), ss = String(Math.floor(stats.time % 60)).padStart(2, '0');
-  const gift = win ? winPlace(place.now.id, score) : null; $('endTitle').textContent = win ? '勝利' : '戰敗'; $('endPlace').textContent = place.now.name; $('endGift').textContent = gift ? `取回四寶之一：${gift}` : ''; const king = !win && !!raids()[waveIdx]?.emp; $('btnRetry').style.display = king ? '' : 'none'; $('btnMap').className = win ? 'primary' : 'secondary'; $('btnAgain').className = win || king ? 'secondary' : 'primary'; $('btnAgain').textContent = king ? '由第一波打過' : '再玩一次';
-  $('endStats').innerHTML = `分數：<b>${score}</b><br>擊倒魔物：<b>${stats.kills}</b><br>${win ? '' : king ? `無字帝仲剩：<b>${Math.max(1, Math.ceil(foe.hp / foe.maxHp * 100))}%</b><br>` : `去到：第 ${Math.max(1, waveIdx + 1)} 波<br>`}最常用屬性：<b>${stats.casts[fav] ? `${ELEMS[fav].name}系` : '—'}</b>${stats.casts[fav] ? `（${stats.casts[fav]} 次）` : ''}<br>上級魔法：<b>${stats.ults}</b> 次<br>最高連擊：<b>${stats.combo}</b>　元素反應：<b>${stats.reactions}</b> 次<br>時間：<b>${mm}:${ss}</b>`;
+  const gift = win ? winPlace(place.now.id, score) : null; $('endTitle').textContent = win ? '勝利' : '戰敗'; $('endPlace').textContent = place.now.name; $('endGift').textContent = gift ? (SAGA.every((p) => saga.won[p.id]) ? `取回最後一寶：${gift}，四寶齊喇` : `取回四寶之一：${gift}`) : ''; const lost = win ? null : raids()[waveIdx], king = !!(lost?.emp || lost?.self), who = lost?.self ? rival : foe; $('btnRetry').textContent = `再戰${who.def.name}`; $('btnRetry').style.display = king ? '' : 'none'; $('btnMap').className = win ? 'primary' : 'secondary'; $('btnAgain').className = win || king ? 'secondary' : 'primary'; $('btnAgain').style.display = lost?.self ? 'none' : ''; $('btnAgain').textContent = king ? '由第一波打過' : '再玩一次';
+  $('endStats').innerHTML = `分數：<b>${score}</b><br>擊倒魔物：<b>${stats.kills}</b><br>${win ? '' : king ? `${who.def.name}仲剩：<b>${Math.max(1, Math.ceil(who.hp / who.maxHp * 100))}%</b><br>` : `去到：第 ${Math.max(1, waveIdx + 1)} 波<br>`}最常用屬性：<b>${stats.casts[fav] ? `${ELEMS[fav].name}系` : '—'}</b>${stats.casts[fav] ? `（${stats.casts[fav]} 次）` : ''}<br>上級魔法：<b>${stats.ults}</b> 次<br>最高連擊：<b>${stats.combo}</b>　元素反應：<b>${stats.reactions}</b> 次<br>時間：<b>${mm}:${ss}</b>`;
   $('end').style.display = 'grid';
 }
 $('btnAgain').onclick = () => { initAudio(); startGame(); };

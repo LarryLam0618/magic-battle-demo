@@ -268,7 +268,7 @@ function frame() {
   camera.position.copy(camBase).add(tmpV2.set((Math.random() - 0.5) * shake * 0.14, (Math.random() - 0.5) * shake * 0.14, 0));
   fovKick *= Math.exp(-rawDt * 8);
   camera.position.add(FX.kick); camera.rotation.z = FX.roll;
-  camera.fov = camFov + (viewMode === 'third' ? 7 * foe.far : 0) + fovKick * 7 - charge * 3 - overcharge * 5;   // leans in while mana gathers, snaps back on release
+  camera.fov = camFov + (viewMode === 'third' ? 7 * foe.far - 7 * rival.zoom : 0) + fovKick * 7 - charge * 3 - overcharge * 5;   // leans in while mana gathers, snaps back on release
   applyCineCamera(); arriveCamera(rawDt); camera.updateProjectionMatrix();
   if (editorOpen) updateEditorCamera(now); else if (phase === 'menu' && viewMode === 'third') menuCamera(now);
   if (dbgCam) { const c = charRoot.position; camera.position.set(c.x + dbgCam[0], c.y + dbgCam[1], c.z + dbgCam[2]); camera.lookAt(c.x + dbgCam[3], c.y + dbgCam[4], c.z + dbgCam[5]); camera.fov = dbgCam[6]; camera.updateProjectionMatrix(); }
@@ -297,7 +297,7 @@ function frame() {
   // ---- world simulation ----
   updateFlow(rawDt);
   for (const m of [...monsters]) m.update(dt, t);
-  updateFoe(dt, rawDt);
+  updateFoe(dt, rawDt); updateRival(dt, rawDt);
   stepPhysics(dt);
   if (dt > 0) updateSnowballs(dt);
   if (scarecrow.group.visible) { scarecrow.wob *= Math.exp(-dt * 3); scarecrow.group.rotation.z = Math.sin(t * 18) * 0.18 * scarecrow.wob; }
@@ -341,9 +341,10 @@ function frame() {
   $('mpFill').style.width = (player.mp / player.maxMp * 100).toFixed(1) + '%'; $('mpText').textContent = Math.floor(player.mp);
   $('scoreVal').textContent = score; $('killVal').textContent = stats.kills;
   const left = spawnQueue.length + monsters.filter((m) => m.alive).length;
-  $('waveText').textContent = phase === 'tutorial' ? `修行中（${tutStep + 1}/5）` : phase === 'rest' ? (waveIdx < 0 ? '準備迎戰' : `第 ${waveIdx + 1} 波完成`) : phase === 'wave' ? (foe.on ? '終戰・無字帝' : `第 ${waveIdx + 1}/${raids().filter((w) => !w.emp).length} 波・剩 ${left} 隻`) : '';
+  $('waveText').textContent = phase === 'tutorial' ? `修行中（${tutStep + 1}/5）` : phase === 'rest' ? (waveIdx < 0 ? '準備迎戰' : `第 ${waveIdx + 1} 波完成`) : phase === 'wave' ? (foe.on ? '終戰・無字帝' : rival.on ? '終章・硯中人' : `第 ${waveIdx + 1}/${raids().filter((w) => !w.emp && !w.self).length} 波・剩 ${left} 隻`) : '';
   if (bossRef) $('bossFill').style.width = Math.max(0, bossRef.hp / bossRef.maxHp * 100).toFixed(1) + '%';
-  if (bossRef === foe) { $('crackFill').style.width = foe.crack.toFixed(1) + '%'; const s = `無字帝<small>弱點：${ELEMS[ELEM_IDS.indexOf(foe.weak)].name}</small>`; if (foe.label !== s) { foe.label = s; $('bossName').innerHTML = s; $('bossName').style.setProperty('--weak', cssOf(foe.weak)); } $('bossBar').classList.toggle('open', foe.down > 0); }
+  if (bossRef === foe) { $('crackFill').style.width = foe.crack.toFixed(1) + '%'; const s = `無字帝<small>弱點：${ELEMS[ELEM_IDS.indexOf(foe.weak)].name}</small>`; if (foe.label !== s) { foe.label = s; $('bossName').innerHTML = s; $('bossName').style.setProperty('--weak', cssOf(foe.weak)); } $('bossBar').classList.toggle('open', foe.down > 0); $('crackName').textContent = '破綻'; }
+  if (bossRef === rival) { $('crackFill').style.width = rival.mp.toFixed(1) + '%'; const s = `硯中人${rival.weak ? `<small>弱點：${ELEMS[ELEM_IDS.indexOf(rival.weak)].name}</small>` : ''}`; if (rival.label !== s) { rival.label = s; $('bossName').innerHTML = s; $('bossName').style.setProperty('--weak', rival.weak ? cssOf(rival.weak) : '#fff'); $('crackName').textContent = '佢嘅墨'; } $('bossBar').classList.toggle('open', rival.down > 0); }
   document.body.classList.toggle('cine', cineOn()); document.body.classList.toggle('menu', phase === 'menu'); document.body.classList.toggle('arriving', phase === 'arrive'); document.body.classList.toggle('first', viewMode === 'first');
   elDivs.forEach((d, i) => { d.classList.toggle('on', i === elem); d.classList.toggle('banned', i === foe.ban); d.style.opacity = player.mp >= TIER_COST[0] ? 1 : 0.5; });
   fillEl.style.strokeDasharray = `${(charge * 75).toFixed(1)} 100`; overEl.style.strokeDasharray = `${(overcharge * 25).toFixed(1)} 100`;
@@ -370,6 +371,7 @@ const DEBUG_HOOKS = {
     mons: monsters.filter((m) => m.alive).map((m) => `${m.type}${m.frozenT > 0 ? '(frozen)' : m.slowT > 0 ? '(slow)' : ''}:${Math.round(m.hp)}/${m.maxHp}@${m.center(new THREE.Vector3()).toArray().map((v) => v.toFixed(1)).join(',')}`) }; },
   setCharge: (c, o = 0) => { charge = c; overcharge = o; }, elem: (i) => selectElem(i), fire: () => fire('test'),
   emp: () => { buildEmperor(); return { emp, empU, poseEmperor, showEmperor, foe, WORDS, DEEDS }; }, king: () => { endTutorial(); meetKing(); },
+  rival, DEED3, shade, faceSelf, rivalSees, act, awaitsYou, player, sea, seaU, seaRing, twin, twinU, lentNums, tMove, tFly, tAim, tSlash, buildTwin, showTwin, placeTwin, stepTwin, twinGhost, twinAt,
   spawn: (type) => spawnMonster(type), spawnAt: (type, x, z) => new Monster(type, x, z), monList: () => monsters,
   react: (a, b, i = 0) => { const h = monsters.filter((m) => m.alive)[i], P = { water: ELEMS[0], fire: ELEMS[1], earth: ELEMS[2], wind: ELEMS[3], thunder: THUNDER, frost: FROST }; for (const e of [a, b]) damageTarget(h, P[e], 5, AXIS_Y, 0, h.center(new THREE.Vector3())); },
   blast: (x, z, R, name, y = 0.5) => blast(new THREE.Vector3(x, groundH(x, z) + y, z), R, name), puffs, post,

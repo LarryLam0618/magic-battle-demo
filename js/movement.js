@@ -65,7 +65,7 @@ function drawLean(b, vw, vh) {
 function dodge(dir, source, f = 0) {
   if (!inGame() || player.dead || move.cd > 0) return false;
   const yaw = walkFree ? aim.yaw : 0, cs = Math.cos(yaw), sn = Math.sin(yaw), r = f ? 0 : dir, dx = cs * r - sn * f, dz = -sn * r - cs * f;
-  move.dashT = DASH_TIME; move.dashDir = r; move.dashX = dx; move.dashZ = dz; move.iframe = 0.4; move.cd = 1.2; move.perfect = false; if (r) move.lastDir = r;
+  move.dashT = DASH_TIME; move.dashDir = r; move.dashX = dx; move.dashZ = dz; move.iframe = 0.4; move.cd = 1.2; move.perfect = false; if (r) move.lastDir = r; sawDodge(dx, dz);
   move.target = clamp(move.target + dx * 4, -MOVE_RANGE, MOVE_RANGE);
   fovKick = Math.max(fovKick, 0.5);
   const p = PLAYER_POS;
@@ -100,11 +100,29 @@ function swingView(dt) {
   if (!cineOn() && !slash.drawing) {
     let near = 0, nd = 1e9, seen = false; for (const m of monsters) if (m.alive) { const p = m.body.translation(), x = p.x - move.x, z = p.z - move.z, d = Math.hypot(x, z), a = turnBy(Math.atan2(-x, -z) - aim.base); if (Math.abs(a) < 1.15) seen = true; if (d < nd) { nd = d; near = a; } }
     if (foe.alive) { const a = turnBy(Math.atan2(move.x, 45 + move.z) - aim.base); seen = seen || Math.abs(a) < 1.15; if (nd > 1e8) { nd = 30; near = a; } }
+    if (rival.alive) { const x = twin.spot.x - move.x, z = twin.spot.z - move.z; near = turnBy(Math.atan2(-x, -z) + 0.09 - aim.base); nd = Math.hypot(x, z); seen = Math.abs(near) < 1.15; }   // a duel: only one to look at, and the picture is turned so that the hero's back does not cover him
+    const slack = rival.alive ? 0.10 : 0.45;
     const e = Math.abs(aim.ty) - 0.7, steer = e > 0 && Math.hypot(move.vx, move.vz) > 2 ? Math.sign(aim.ty) * Math.min(e, 0.6) * 1.8 : 0;
-    if (nd > 1e8 || Math.abs(near) < 0.45 || steer * near < 0) aim.find = false; else if (Math.abs(near) > 1.2 && (nd < 14 || !seen)) aim.find = true;   // whoever steers away on purpose is not turned back
+    if (nd > 1e8 || Math.abs(near) < slack || steer * near < 0) aim.find = false; else if ((rival.alive ? near > 0.20 || near < -0.34 : Math.abs(near) > 1.2) && (nd < 14 || !seen || rival.alive)) aim.find = true;   // whoever steers away on purpose is not turned back
     want = aim.find ? clamp(near * 2.4, -2, 2) : steer;
   }
   aim.swing += (want - aim.swing) * (1 - Math.exp(-dt * 6)); aim.base += aim.swing * dt;
+}
+let mirrored = false;   // true while the double walks: it lives in a world turned left to right
+const stepDust = (x, z, s, n) => dustKick(mirrored ? -x : x, z, s, n);
+// the running pose follows from how `move` has just moved. The hero's double in the last chapter walks by the same rules (see twin.js)
+function takeStride(rawDt, before, asked, air) {
+  const ease = (r) => 1 - Math.exp(-rawDt * r);
+  // the stride: driven by the ground covered, so the feet do not skate
+  const sp = Math.hypot(move.vx, move.vz), ux = sp > 0.01 ? move.vx / sp : 0, uz = sp > 0.01 ? move.vz / sp : 0, cy = Math.cos(aim.yaw), sy = Math.sin(aim.yaw), across = move.vx * cy - move.vz * sy, ahead = -move.vx * sy - move.vz * cy; move.dashK += ((move.dashT > 0 ? 1 : 0) - move.dashK) * ease(move.dashT > 0 ? 30 : 9);
+  const L0 = vrmState.rig?.legs ? vrmState.rig.legs[0] + vrmState.rig.legs[1] : 0.75, stop = !air && !asked && move.dashT <= 0 && before > 1.2 && sp < before - 0.02; if (stop && move.brake < 0.1 && before > 5 && !cineOn()) { stepDust(move.x + ux * 0.35, move.z + uz * 0.35 + 0.05, 0.5, 5); if (actx) noise(0.16, 'bandpass', 900, 300, 0.06, 0.9); }
+  const go = !air && (sp > 0.6 || stop); if (go && !move.go) gaitStart(across, L0); move.go = go; move.brake += ((stop ? 1 : 0) - move.brake) * ease(stop ? 26 : sp > 2 ? 16 : 6); move.run += ((go ? 1 : 0) - move.run) * ease(go ? 14 : 7);
+  move.ax += ((move.vx - move.px) / Math.max(rawDt, 1e-3) - move.ax) * ease(9); move.az += ((move.vz - move.pz) / Math.max(rawDt, 1e-3) - move.az) * ease(9); move.px = move.vx; move.pz = move.vz; move.aR = move.ax * cy - move.az * sy; move.aF = -move.ax * sy - move.az * cy;   // how hard the hero speeds up, to the right and forward: the body leans into it
+  if (sp > 0.6) { const to = Math.atan2(across, ahead); let d = to - move.way; if (Math.abs(d) > Math.PI + 0.35) d -= Math.sign(d) * Math.PI * 2; move.way = turnBy(move.run < 0.15 ? to : move.way + d * ease(15)); if (Math.abs(Math.sin(move.way)) > 0.25) move.side = Math.sign(move.way); }   // turning round, the body swings through the front
+  const was = move.ph; move.ph += (1 - move.brake) * (1 - move.dashK) * sp * rawDt / gaitLen(gaitV()) * Math.PI * 2;
+  if (!air && move.run > 0.5 && move.brake < 0.3 && move.dashK < 0.3 && !cineOn() && Math.floor(was / Math.PI) !== Math.floor(move.ph / Math.PI)) { const F = feet[Math.floor(move.ph / Math.PI) % 2 ? 'right' : 'left'].p; stepDust(F.x - ux * 0.25, F.z - uz * 0.25, 0.13, 3); if (actx) noise(0.07, 'lowpass', 520, 160, 0.05, 0.8); }
+  move.tilt += (clamp(across * 0.012 + move.dashDir * move.dashK * 0.1, -0.2, 0.2) - move.tilt) * ease(9);   // leans into the motion
+  return { cy, sy, sp };
 }
 function updateMovement(rawDt) {
   const before = Math.hypot(move.vx, move.vz), ease = (r) => 1 - Math.exp(-rawDt * r);
@@ -125,15 +143,7 @@ function updateMovement(rawDt) {
   else if (stepAround(rawDt) && asked) { move.edgeT += rawDt; if (move.edgeT > 1.1) { move.edgeT = -5; flashMsg = '去到場地邊，望返另一邊再行'; flashMsgUntil = performance.now() + 1800; } } else move.edgeT = Math.min(0, move.edgeT + rawDt);
   updateFlight(rawDt, free); const air = fly.h > 0.25; PLAYER_POS.set(move.x, groundH(move.x, move.z) + fly.h + Math.sin(performance.now() * 0.0021) * 0.07 * fly.k, move.z); charRoot.position.copy(PLAYER_POS);
   if (playerBody) playerBody.setNextKinematicTranslation({ x: PLAYER_POS.x, y: PLAYER_POS.y + 1.1, z: PLAYER_POS.z });
-  // the stride: driven by the ground covered, so the feet do not skate
-  const sp = Math.hypot(move.vx, move.vz), ux = sp > 0.01 ? move.vx / sp : 0, uz = sp > 0.01 ? move.vz / sp : 0, cy = Math.cos(aim.yaw), sy = Math.sin(aim.yaw), across = move.vx * cy - move.vz * sy, ahead = -move.vx * sy - move.vz * cy; move.dashK += ((move.dashT > 0 ? 1 : 0) - move.dashK) * ease(move.dashT > 0 ? 30 : 9);
-  const L0 = vrmState.rig?.legs ? vrmState.rig.legs[0] + vrmState.rig.legs[1] : 0.75, stop = !air && !asked && move.dashT <= 0 && before > 1.2 && sp < before - 0.02; if (stop && move.brake < 0.1 && before > 5 && !cineOn()) { dustKick(move.x + ux * 0.35, move.z + uz * 0.35 + 0.05, 0.5, 5); if (actx) noise(0.16, 'bandpass', 900, 300, 0.06, 0.9); }
-  const go = !air && (sp > 0.6 || stop); if (go && !move.go) gaitStart(across, L0); move.go = go; move.brake += ((stop ? 1 : 0) - move.brake) * ease(stop ? 26 : sp > 2 ? 16 : 6); move.run += ((go ? 1 : 0) - move.run) * ease(go ? 14 : 7);
-  move.ax += ((move.vx - move.px) / Math.max(rawDt, 1e-3) - move.ax) * ease(9); move.az += ((move.vz - move.pz) / Math.max(rawDt, 1e-3) - move.az) * ease(9); move.px = move.vx; move.pz = move.vz; move.aR = move.ax * cy - move.az * sy; move.aF = -move.ax * sy - move.az * cy;   // how hard the hero speeds up, to the right and forward: the body leans into it
-  if (sp > 0.6) { const to = Math.atan2(across, ahead); let d = to - move.way; if (Math.abs(d) > Math.PI + 0.35) d -= Math.sign(d) * Math.PI * 2; move.way = turnBy(move.run < 0.15 ? to : move.way + d * ease(15)); if (Math.abs(Math.sin(move.way)) > 0.25) move.side = Math.sign(move.way); }   // turning round, the body swings through the front
-  const was = move.ph; move.ph += (1 - move.brake) * (1 - move.dashK) * sp * rawDt / gaitLen(gaitV()) * Math.PI * 2;
-  if (!air && move.run > 0.5 && move.brake < 0.3 && move.dashK < 0.3 && !cineOn() && Math.floor(was / Math.PI) !== Math.floor(move.ph / Math.PI)) { const F = feet[Math.floor(move.ph / Math.PI) % 2 ? 'right' : 'left'].p; dustKick(F.x - ux * 0.25, F.z - uz * 0.25, 0.13, 3); if (actx) noise(0.07, 'lowpass', 520, 160, 0.05, 0.8); }
-  move.tilt += (clamp(across * 0.012 + move.dashDir * move.dashK * 0.1, -0.2, 0.2) - move.tilt) * ease(9); charModel.rotation.z = -move.tilt;   // leans into the motion
+  const { cy, sp, sy } = takeStride(rawDt, before, asked, air); charModel.rotation.z = -move.tilt;
   const trail = Math.min(0.055, 0.75 / Math.max(sp, 0.01)); move.lx += (move.vx * trail - move.lx) * ease(4.5); move.lz += (move.vz * trail - move.lz) * ease(4.5); move.lag = move.lx * cy - move.lz * sy;   // the camera trails a little behind
   skillCd.dodge = move.cd;
 }

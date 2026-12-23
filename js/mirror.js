@@ -12,7 +12,7 @@ const SEEN_STEPS = QUALITY === 'high' ? 11 : 8, SEEN_GLSL = `uniform sampler2D t
   vec4 look(vec3 o, vec3 r, float first){
     if (uSeenOn < 0.5) return vec4(0.0);
     vec4 a = uSeenVP * vec4(o, 1.0), d = uSeenVP * vec4(r, 0.0); float s = first, s0 = 0.0, w0 = a.w; bool hit = false; vec2 uv = vec2(0.5);
-    for (int i = 0; i < ${SEEN_STEPS}; i++) { vec4 q = a + d * s; if (q.w < 0.15) break; uv = q.xy / q.w * 0.5 + 0.5; if (uv.x < 0.0 || uv.x > 1.0 || uv.y > 1.0 || uv.y < 0.0) break; float z = textureLod(tSeen, uv, 0.0).a; if (z < q.w && z > w0 - (s - s0) * 0.25 - 0.3) { hit = true; break; } s0 = s; w0 = q.w; s *= ${QUALITY === 'high' ? '1.62' : '1.95'}; }
+    for (int i = 0; i < ${SEEN_STEPS}; i++) { vec4 q = a + d * s; if (q.w < 0.15) break; uv = q.xy / q.w * 0.5 + 0.5; if (uv.x < 0.0 || uv.x > 1.0 || uv.y > 1.0 || uv.y < 0.0) break; float z = textureLod(tSeen, uv, 0.0).a; if (z < q.w * 0.995 && z > w0 - (s - s0) * 0.25 - 0.3) { hit = true; break; } s0 = s; w0 = q.w; s *= ${QUALITY === 'high' ? '1.62' : '1.95'}; }
     if (!hit) return vec4(0.0);
     for (int i = 0; i < 4; i++) { float m = (s + s0) * 0.5; vec4 q = a + d * m; vec2 u = q.xy / q.w * 0.5 + 0.5; if (textureLod(tSeen, u, 0.0).a < q.w) { s = m; uv = u; } else s0 = m; }
     vec2 e = smoothstep(vec2(0.0), vec2(0.07, 0.10), uv) * smoothstep(vec2(1.0), vec2(0.93, 0.90), uv); vec2 st = vec2(0.0, 0.004 + 0.010 * first); return vec4(textureLod(tSeen, uv, 0.0).rgb * 0.5 + (textureLod(tSeen, uv + st, 0.0).rgb + textureLod(tSeen, uv - st, 0.0).rgb) * 0.25, e.x * e.y); }`;

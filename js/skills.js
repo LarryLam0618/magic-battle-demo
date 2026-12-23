@@ -146,7 +146,7 @@ function updateFrost(dt, rawDt) {
   frost.sfxT -= rawDt; if (frost.sfxT <= 0 && actx) { frost.sfxT = 0.25; noise(0.3, 'highpass', 4000, 7000, 0.08, 1); }
   if (dt <= 0) return;
   frost.iceT -= dt; if (frost.iceT <= 0) { frost.iceT = 0.09; const r = rand(2.5, 10), g = start.clone().addScaledVector(dir, r).add(tmpA.set(rand(-1, 1) * r * 0.22, 0, rand(-0.5, 0.5))); g.y = groundH(g.x, g.z); spawnSpikes(g, AXIS_Y, 0.06, 5, PAL.frost.core, PAL.frost.body); }
-  for (const m of foe.alive ? foe.parts : monsters) {
+  for (const m of foe.alive ? foe.parts : rival.alive ? [rival] : monsters) {
     if (!m.alive) continue;
     const c = m.center(tmpC), v = tmpA.subVectors(c, start), dist = v.length();
     if (dist > 11 || v.normalize().dot(dir) < Math.cos(0.5)) continue;

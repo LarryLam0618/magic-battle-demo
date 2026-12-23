@@ -31,7 +31,7 @@
   </div>
 </div>
 <div id="topLine"><div id="status">準備中…</div><div id="hint"></div></div>
-<div id="bossBar"><div id="bossName">霜骸王</div><div class="bbar"><i id="bossFill"></i></div><div class="crack"><b>破綻</b><div><i id="crackFill"></i></div></div></div>
+<div id="bossBar"><div id="bossName">霜骸王</div><div class="bbar"><i id="bossFill"></i></div><div class="crack"><b id="crackName">破綻</b><div><i id="crackFill"></i></div></div><div id="page" aria-label="佢記住嘅招式"></div></div>
 <div id="kingCard" aria-hidden="true"><div><b>無字帝</b><i></i></div><small>長卷寫到呢度，夠喇。</small></div>
 <div id="banner"><div id="bannerMain"></div><div id="bannerSub"></div></div>
 <div id="elemWrap"><div id="skills"></div><div id="elems"></div></div>
@@ -146,7 +146,7 @@
 // No build step: edit a file, reload the page.
 // Always pick up the latest stylesheet (the local server lets browsers cache it).
 document.querySelector('link[href^="css/style.css"]').href = `css/style.css?v=${Date.now()}`;
-const FILES = ["core.js", "icons.js", "render.js", "places.js", "paint.js", "world.js", "effects.js", "mirror.js", "scenery.js", "turf.js", "remains.js", "fx-audio.js", "vfx.js", "smoke.js", "stone.js", "spells.js", "homing.js", "beasts.js", "monsters.js", "wilds.js", "game.js", "gestures.js", "input.js", "gait.js", "character.js", "cast.js", "skills.js", "thunder.js", "blade.js", "rift.js", "boss.js", "town.js", "peak.js", "emperor.js", "cinema.js", "arcana.js", "reactions.js", "hero.js", "anime.js", "outfit.js", "hound.js", "bite.js", "movement.js", "flight.js", "duel.js", "perf.js", "debug.js", "map.js", "main.js"];
+const FILES = ["core.js", "icons.js", "render.js", "places.js", "paint.js", "world.js", "effects.js", "mirror.js", "scenery.js", "turf.js", "remains.js", "fx-audio.js", "vfx.js", "smoke.js", "stone.js", "spells.js", "homing.js", "beasts.js", "monsters.js", "wilds.js", "game.js", "gestures.js", "input.js", "gait.js", "character.js", "cast.js", "skills.js", "thunder.js", "blade.js", "rift.js", "boss.js", "town.js", "peak.js", "emperor.js", "cinema.js", "arcana.js", "reactions.js", "hero.js", "anime.js", "outfit.js", "hound.js", "bite.js", "movement.js", "flight.js", "duel.js", "twin.js", "sea.js", "self.js", "perf.js", "debug.js", "map.js", "main.js"];
 const texts = await Promise.all(FILES.map(async (f) => {
   const r = await fetch(`js/${f}`, { cache: 'no-cache' });
   if (!r.ok) throw new Error(`Could not load js/${f} (${r.status})`);

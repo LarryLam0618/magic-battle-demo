@@ -68,7 +68,7 @@ function updateFocus(rawDt) {
   hemi.intensity *= f; sun.intensity *= 1 - 0.85 * FOCUS.k;
   for (const u of ['top', 'mid']) skyMat.uniforms[u].value.multiplyScalar(f);
   HORIZON.multiplyScalar(f * (1 - 0.15 * FOCUS.k)); scene.fog.color.multiplyScalar(f * (1 - 0.15 * FOCUS.k));
-  waterMat.uniforms.uSky.value.multiplyScalar(f); skyMat.uniforms.dayK.value = (1 - FOCUS.k) * (1 - MOOD.k); skyMat.uniforms.uDim.value = f; skyMat.uniforms.uRed.value = MOOD.k; post.uniforms.uSunCol.value.fromArray(place.now.beams).lerp(RED_BEAMS, MOOD.k).multiplyScalar((1 - 0.8 * FOCUS.k) * (1 - 0.4 * MOOD.k));
+  waterMat.uniforms.uSky.value.multiplyScalar(f); skyMat.uniforms.dayK.value = (1 - FOCUS.k) * (1 - MOOD.k); skyMat.uniforms.uDim.value = f * (place.now.night ?? 1); skyMat.uniforms.uRed.value = MOOD.k; post.uniforms.uSunCol.value.fromArray(place.now.beams).lerp(RED_BEAMS, MOOD.k).multiplyScalar((1 - 0.8 * FOCUS.k) * (1 - 0.4 * MOOD.k));
 }
 // everything about the light that is set once, on arrival
 function dress(p) {

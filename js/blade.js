@@ -200,9 +200,10 @@ function slashStrike() {
   player.mp -= strokeCost(n); skillCd.slash = SKILLS[4].cd; slash.burn.soft = false; slash.poseT = 0.65; slash.inkTo = 1; slash.ink = Math.max(slash.ink, 0.8);
   const e = S[n - 1].p[STROKE_N - 1], b = S[n - 1].p[STROKE_N - 8], l = Math.hypot(e.x - b.x, e.y - b.y) || 1; slash.tx = clamp(slash.tx + (e.x - b.x) / l * 0.9, -1.2, 1.2); slash.ty = clamp(slash.ty - (e.y - b.y) / l * 0.9, -1.1, 1.1);   // the arm follows through
   hitStop = Math.max(hitStop, 0.07); for (const a of [0.2, 1.77]) ov.add({ x: sx(e.x), y: sy(e.y), type: 0, s0: 0.012, s1: 0.03, st: 9, life: 0.12, rot: a, col: INK_PAL.core });   // the glint before the cut
-  wrote('斬'); after(0.07, () => strike(S, L, slash.source));
+  wrote('斬'); slash.kept = S; after(0.07, () => strike(S, L, slash.source));
 }
 function strike(S, L, source) {
+  meetCut();
   camera.updateMatrixWorld(true); const H = innerHeight, W = innerWidth, n = S.length, eye = new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld), q = camera.getWorldQuaternion(new THREE.Quaternion()), R = new THREE.Vector3(1, 0, 0).applyQuaternion(q), U = new THREE.Vector3(0, 1, 0).applyQuaternion(q), F = new THREE.Vector3(0, 0, -1).applyQuaternion(q), tanH = Math.tan(camera.fov * 0.5 * 0.0174533), d0 = eye.distanceTo(PLAYER_POS) + 1.4;
   let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const s of S) for (const p of s.p) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); } const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, size = 2 * tanH * d0;
   const P0 = eye.clone().addScaledVector(F, d0).addScaledVector(R, (cx / H - W / H / 2) * size).addScaledVector(U, (0.5 - cy / H) * size), ray = P0.clone().sub(eye).normalize(); slash.inkTo = 0; sfxSlash(n);
