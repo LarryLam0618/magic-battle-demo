@@ -284,7 +284,7 @@ addEventListener('drop', (e) => {
   if (qp) loadVRM(qp, qp.split('/').pop());
   else if (location.protocol.startsWith('http')) {
     const ours = () => pickHero(castId);   // one of our two heroes (CC0 bodies); the Wizard stays as a fallback
-    ours();
+    setTimeout(ours, 0);   // once every file has been read: the heroes are listed further on
   } else heroReady();
 }
 
