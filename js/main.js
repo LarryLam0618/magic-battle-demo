@@ -51,7 +51,7 @@ function explodeFire(p, direct) {
 
 function updateProjectiles(dt, t, now) {
   for (let i = projectiles.length - 1; i >= 0; i--) {
-    const p = projectiles[i];
+    const p = projectiles[i]; turnOf(p);
     if (p.dead) {
       p.deadT += dt;
       for (const rb of p.ribbons) rb.update(p.hist, p.dir, t, 0.25, p.r);
@@ -131,6 +131,7 @@ function updateProjectiles(dt, t, now) {
     if (p.light) { p.light.position.copy(p.pos); p.light.intensity = (30 + p.power * 50) * (0.9 + Math.random() * 0.2); }
     for (const rb of p.ribbons) rb.update(p.hist, p.dir, t, 0.25, p.r);
   }
+  turnOf(null);
 }
 
 function updateEffects(dt) {
@@ -172,7 +173,7 @@ function updateEffects(dt) {
     const fl = flashes[i]; fl.t += dt; const kk = 1 - fl.t / fl.dur;
     if (kk <= 0) { freeLight(fl.l); flashes.splice(i, 1); } else fl.l.intensity = fl.I * kk * kk;
   }
-  for (let i = ults.length - 1; i >= 0; i--) if (!ults[i].update(dt)) ults.splice(i, 1);
+  for (let i = ults.length - 1; i >= 0; i--) { turnOf(ults[i]); if (!ults[i].update(dt)) ults.splice(i, 1); } turnOf(null);
 }
 
 /* ---- title screen: the hero stands on the right with a spell in hand, and the element turns every few seconds ---- */
@@ -225,7 +226,8 @@ function frame() {
   // ---- timing: hit-stop, then, for a boss's fall alone, a moment drawn "on threes" (after every spell it only looked like stutter) ----
   slowmo.t = Math.max(0, slowmo.t - rawDt);
   let dt = rawDt * (cine.t >= 0 ? 0.05 : slowmo.t > 0 ? 0.3 : 1) * (1 - 0.84 * slash.slow);   // the world all but stops for an ultimate's cut-in, and slows after a perfect dodge
-  if (hitStop > 0) { hitStop -= rawDt; dt = 0; }
+  if (coop.on) { dt = rawDt; hitStop = stepTimer = 0; }   // two computers, one clock: nothing slows down
+  else if (hitStop > 0) { hitStop -= rawDt; dt = 0; }
   else if (stepTimer > 0) { stepTimer -= rawDt; stepAccum += dt; if (stepAccum >= 1 / 12) { dt = stepAccum; stepAccum = 0; } else dt = 0; }
   else stepAccum = 0;
   simT += dt;
@@ -264,10 +266,11 @@ function frame() {
   camera.rotation.set(aim.pitch + camTilt, aim.yaw, 0);
   shake *= Math.exp(-rawDt * 6);
   updateMovement(rawDt);
-  updateCharacter(rawDt, 1 - visOpen, windK);
+  if (duo.lie) layDown(charModel, 0); updateCharacter(rawDt, 1 - visOpen, windK); if (duo.lie) { layDown(charModel, duo.lie); charModel.updateMatrixWorld(true); }   // the pose is worked out standing
   camera.position.copy(camBase).add(tmpV2.set((Math.random() - 0.5) * shake * 0.14, (Math.random() - 0.5) * shake * 0.14, 0));
   fovKick *= Math.exp(-rawDt * 8);
   camera.position.add(FX.kick); camera.rotation.z = FX.roll;
+  if (duo.lie > 0.01) { const e = smooth01(duo.lie); camera.position.y += 1.5 * e; camera.position.x += Math.sin(aim.yaw) * 1.7 * e; camera.position.z += Math.cos(aim.yaw) * 1.7 * e; camera.rotation.x += (-0.30 - camera.rotation.x) * e; }   // beaten: you see yourself lying there, and who is coming
   camera.fov = camFov + (viewMode === 'third' ? 7 * foe.far - 7 * rival.zoom : 0) + fovKick * 7 - charge * 3 - overcharge * 5;   // leans in while mana gathers, snaps back on release
   applyCineCamera(); arriveCamera(rawDt); camera.updateProjectionMatrix();
   if (editorOpen) updateEditorCamera(now); else if (phase === 'menu' && viewMode === 'third') menuCamera(now);
@@ -302,7 +305,7 @@ function frame() {
   if (dt > 0) updateSnowballs(dt);
   if (scarecrow.group.visible) { scarecrow.wob *= Math.exp(-dt * 3); scarecrow.group.rotation.z = Math.sin(t * 18) * 0.18 * scarecrow.wob; }
   updateProjectiles(dt, t, now); updateMissiles(dt, t); updateCuts(dt); updateMarks(dt);
-  updateCastFX(rawDt, charging); updateShards(rawDt); updateVfx(dt, rawDt); updateCombo(rawDt); updateHero(rawDt, dt);
+  updateCastFX(rawDt, charging); updateShards(rawDt); updateVfx(dt, rawDt); updateCombo(rawDt); updateHero(rawDt, dt); if (duo.lie) snuff(duo.lie); if (link.state !== 'off') duoFrame(rawDt, dt);
   FOCUS.target = cine.t >= 0 ? 0.92 : Math.max(charge * 0.28 + overcharge * 0.5, ults.length || cine.play ? 0.62 : 0);
   updateEffects(dt);
   place.now.update?.(dt, t, rawDt);
@@ -363,6 +366,7 @@ loop();
 
 // debug hooks for automated testing
 const DEBUG_HOOKS = {
+  coop, link, mate, duo, pup, quarry, openRoom, joinRoom, setEye, turnEye, foe,
   scene, renderer, camera, rt, track, gate, hand, stats, cd: skillCd, refill: () => { player.mp = player.maxMp; player.hp = player.maxHp; }, charge: () => charge, frost: () => frost.active, move, face, selector, slash, wish, coach, HandReader, readHand, giveRoles, HAND_POSE, poseHand, rig: () => vrmState.rig, sign: houndSign, vrm: () => vrmState.vrm, hero, ANI, portrait: () => { renderPortrait(); return heroPortrait; }, lowerQuality, perf, pause: (b) => { debugPaused = b; }, FX, PAL,
   get state() { return { phase, waveIdx, hp: player.hp, mp: player.mp, monsters: monsters.length, alive: monsters.filter((m) => m.alive).length, score, kills: stats.kills, elem, tutStep, view: viewMode, projectiles: projectiles.length, phys: physObjs.length,
     hittables: hittables.length, aimPt: getAimPoint().toArray().map((v) => v.toFixed(1)).join(','), orb: orb.getWorldPosition(new THREE.Vector3()).toArray().map((v) => v.toFixed(2)).join(','),

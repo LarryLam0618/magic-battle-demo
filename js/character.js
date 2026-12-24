@@ -10,7 +10,7 @@ const LOOK_PARTS = [
 ];
 let look = {};   // each hero remembers their own colours
 const lookKey = () => vrmState.cast?.lookKey || 'mb_look';
-const readLook = () => { try { look = JSON.parse(localStorage.getItem(lookKey()) || '{}') || {}; } catch (e) { look = {}; } };
+const readLook = () => { if (vrmState.cast?.own) { look = { ...vrmState.cast.own }; return; } try { look = JSON.parse(localStorage.getItem(lookKey()) || '{}') || {}; } catch (e) { look = {}; } };
 const saveLook = () => { try { localStorage.setItem(lookKey(), JSON.stringify(look)); } catch (e) { /* private mode */ } };
 const lookMats = {};
 let editorOpen = false, editorT0 = 0;

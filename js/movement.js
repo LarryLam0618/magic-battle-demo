@@ -65,7 +65,7 @@ function drawLean(b, vw, vh) {
 function dodge(dir, source, f = 0) {
   if (!inGame() || player.dead || move.cd > 0) return false;
   const yaw = walkFree ? aim.yaw : 0, cs = Math.cos(yaw), sn = Math.sin(yaw), r = f ? 0 : dir, dx = cs * r - sn * f, dz = -sn * r - cs * f;
-  move.dashT = DASH_TIME; move.dashDir = r; move.dashX = dx; move.dashZ = dz; move.iframe = 0.4; move.cd = 1.2; move.perfect = false; if (r) move.lastDir = r; sawDodge(dx, dz);
+  move.dashT = DASH_TIME; move.dashDir = r; move.dashX = dx; move.dashZ = dz; move.iframe = 0.4; move.cd = 1.2; move.perfect = false; if (r) move.lastDir = r; sawDodge(dx, dz); if (coop.on) mail('dash', dx, dz, r);
   move.target = clamp(move.target + dx * 4, -MOVE_RANGE, MOVE_RANGE);
   fovKick = Math.max(fovKick, 0.5);
   const p = PLAYER_POS;

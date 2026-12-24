@@ -23,7 +23,7 @@ function pickSpot(cands, look, ignore = 0) {
 const off = (o, a, b, h) => { const v = o.clone().addScaledVector(cine.f, a).addScaledVector(cine.r, b); v.y = groundH(v.x, v.z) + h + (o === PLAYER_POS ? fly.h * 0.85 : 0); return v; };   // shots of the hero go up with them
 
 function startCine(i, aimPt) {
-  const third = viewMode === 'third', s = Math.random() < 0.5 ? -1 : 1; Object.assign(cine, { t: 0, i, side: s, dur: third ? 1.6 : 0.8, play: null, shot: null, back: 0 }); cine.aim.copy(aimPt);
+  const third = viewMode === 'third', s = Math.random() < 0.5 ? -1 : 1; Object.assign(cine, { t: 0, i, side: s, dur: third && !coop.on ? 1.6 : 0.8, play: null, shot: null, back: 0 }); cine.aim.copy(aimPt);
   cine.f.copy(flatDir(PLAYER_POS, aimPt)); cine.r.set(-cine.f.z, 0, cine.f.x);
   const el = $('cutin'); el.style.setProperty('--elem', ELEMS[i].css); $('cutName').textContent = ULT_NAMES[i][0]; $('cutSub').textContent = ULT_NAMES[i][1]; el.classList.remove('go', 'quick'); void el.offsetWidth; el.classList.add('go');
   if (actx) { tone('sine', 52, 74, 1.5, 0.3); noise(1.5, 'bandpass', 180, 2600, 0.14, 1.4); tone('triangle', 1568, 1568, 0.7, 0.07); }
@@ -36,8 +36,8 @@ function startCine(i, aimPt) {
     o.pos.copy(wide).addScaledVector(cine.f, 0.9 * k); o.look.copy(chest).addScaledVector(cine.f, 9).addScaledVector(cine.r, ws * 1.2); o.look.y = c.y + 2.6; o.fov = 46; o.roll = -ws * 0.03; o.dof = 0.55; o.focus = 8; };
 }
 // each ultimate hands over its own list of shots; the spell calls cutTo(name) when something happens
-function playShots(shots) { if (viewMode !== 'third') return; cine.play = { shots, n: 0, t: 0 }; }
-function cutTo(name) { const p = cine.play; if (!p) return; const n = p.shots.findIndex((s) => s.name === name); if (n > p.n) { p.n = n; p.t = 0; } }
+function playShots(shots) { if (ghost || viewMode !== 'third') return; cine.play = { shots, n: 0, t: 0 }; }
+function cutTo(name) { const p = cine.play; if (!p || ghost) return; const n = p.shots.findIndex((s) => s.name === name); if (n > p.n) { p.n = n; p.t = 0; } }
 // the hit, seen from low behind the caster: a dark figure and a flying cape against the light
 function shotBehind(dur = 2.1, height = 0.75) {
   height += fly.h * 0.15 + 2 * fly.k;   // over the shoulder of a hero in the air, looking down
@@ -51,7 +51,7 @@ function updateCine(rawDt) {
     cine.t += rawDt; if (viewMode === 'third' && cine.a1) { const one = cine.t < SHOT_FACE; cine.shot = one ? cine.a1 : cine.a2; cine.sk = one ? cine.t / SHOT_FACE : (cine.t - SHOT_FACE) / (cine.dur - SHOT_FACE); }
     if (cine.t >= cine.dur) {
       cine.t = -1; charge = overcharge = 0; const el = ELEMS[cine.i], start = orb.getWorldPosition(new THREE.Vector3()), dir = cine.aim.clone().sub(start).normalize();
-      muzzle(el, 2, start, dir); castUlt(el, start, cine.aim); onUltCast(); if (cine.play) { cine.shot = cine.play.shots[0].set; cine.sk = 0; }
+      muzzle(el, 2, start, dir); if (coop.on) mail('ult', cine.i, ...flat3(start), ...flat3(cine.aim)); castUlt(el, start, cine.aim); onUltCast(); if (cine.play) { cine.shot = cine.play.shots[0].set; cine.sk = 0; }
     }
     return;
   }

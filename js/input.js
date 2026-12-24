@@ -189,16 +189,18 @@ const isMobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
 if (isMobile) $('mobileNote').textContent = '📱 呢個遊戲要用電腦嘅 Chrome／Edge 玩（要鏡頭、雙手同較強嘅顯示卡）。';
 function begin() { started = true; $('start').style.display = 'none'; openMap(); }
 video.addEventListener('loadedmetadata', () => { $('cam').style.aspectRatio = `${video.videoWidth} / ${video.videoHeight}`; });
+async function openCamera(say) {
+  if (track.on) return; say('正在開啟鏡頭…');
+  const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: 'user' }, audio: false });
+  video.srcObject = stream; await video.play();
+  $('cam').classList.add('on');
+  say('正在載入 MediaPipe 手部模型（第一次可能要幾秒）…');
+  await initHands();
+}
 $('btnCam').onclick = async () => {
   initAudio(); $('btnCam').disabled = true;
   try {
-    setLoading('正在開啟鏡頭…');
-    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: 'user' }, audio: false });
-    video.srcObject = stream; await video.play();
-    $('cam').classList.add('on');
-    setLoading('正在載入 MediaPipe 手部模型（第一次可能要幾秒）…');
-    await initHands();
-    begin();
+    await openCamera(setLoading); begin();
   } catch (err) {
     console.error(err);
     setLoading(`開唔到鏡頭／模型：${err.message || err.name}。可以撳「用滑鼠玩」。`, true);
@@ -212,7 +214,7 @@ $('qualitySel').onchange = (e) => { try { localStorage.setItem('mb_quality', e.t
 let heroReady; const heroFirst = Promise.race([new Promise((r) => { heroReady = r; }), new Promise((r) => setTimeout(r, 120000))]);
 Promise.all([loadMonsters(), heroFirst.then(() => vrmState.vrm || loadWizard())]).then(() => {   // the Wizard only stands in when no hero came
   setLoading('準備好！');
-  if (!isMobile) { $('btnCam').disabled = false; $('btnMouse').disabled = false; }
+  if (!isMobile) { $('btnCam').disabled = $('btnMouse').disabled = $('btnDuo').disabled = false; knock(); }
 }).catch((e) => {
   console.error(e);
   setLoading('載入 3D 素材失敗：請確認 assets 資料夾喺 HTML 旁邊，並經 server（例如 python3 -m http.server）開網頁。', true);

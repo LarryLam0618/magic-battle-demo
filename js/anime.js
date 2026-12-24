@@ -200,12 +200,12 @@ function animeStyle(vrm, cast) {
   let ref = null; vrm.scene.traverse((o) => { for (const m of [].concat(o.material || [])) if (m.isMToonMaterial && m.isOutline && /SKIN/i.test(m.name)) ref = m; });
   const seen = new Set(), olOf = new Map();
   vrm.scene.traverse((o) => {
-    if (!o.isMesh) return; const list = [].concat(o.material), m0 = list[0]; if (!m0?.isMToonMaterial) return; const role = roleOf(m0.name || '');
+    if (!o.isMesh) return; const list = [].concat(o.material), m0 = list[0]; if (!m0?.isMToonMaterial) return; const role = roleOf(m0.name || ''); if (/Face|Eye|Brow/i.test(m0.name) && !/SKIN/i.test(m0.name)) o.castShadow = false;   // eyes, brows and mouth lie on the face: its shadow is theirs
     if (role === 'hair' && ref && !list.some((m) => m.isOutline) && !m0.transparent) {   // VRoid hair has no ink line: give it one
       let ol = olOf.get(m0); if (!ol) { ol = m0.clone(); ol.name = m0.name + ' (Outline)'; ol.isOutline = true; ol.outlineWidthMode = ref.outlineWidthMode; ol.outlineWidthFactor = ref.outlineWidthFactor * 0.8; ol.side = THREE.BackSide; olOf.set(m0, ol); }
       const g = o.geometry; g.clearGroups(); g.addGroup(0, Infinity, 0); g.addGroup(0, Infinity, 1); o.material = [m0, ol]; }
     for (const m of [].concat(o.material)) { if (!m.isMToonMaterial || seen.has(m)) continue; seen.add(m);
-      if (m.isOutline) { m.outlineColorFactor?.setHex(INK[role] ?? INK[role === 'face' ? 'skin' : 'cloth']); m.outlineLightingMixFactor = 0; m.outlineWidthFactor *= role === 'face' ? 1.1 : 1.35; }
+      if (m.isOutline) { inkLines.add(m); m.addEventListener('dispose', () => inkLines.delete(m)); m.outlineColorFactor?.setHex(INK[role] ?? INK[role === 'face' ? 'skin' : 'cloth']); m.outlineLightingMixFactor = 0; m.outlineWidthFactor *= role === 'face' ? 1.1 : 1.35; }
       else { animeMaterial(m, role, TONE[role]); if (role === 'eye' && cast && /Eyeline|Eyelash/i.test(m.name)) m.color.setHex(0x2b1836); if (/Brow/i.test(m.name)) m.color.setHex(cast ? cast.brow : 0x6a628e); } } });
   if (!cast) return;
   for (const m of seen) { const n = m.name || ''; if (/Accessory/i.test(n) || (her && /Bottoms/i.test(n))) m.visible = false; if (m.isOutline || !m.map) continue;   // repaint (her skirt is real cloth: outfit.js)

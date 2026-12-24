@@ -145,7 +145,7 @@ $('openAllChk').onchange = (e) => { saga.all = e.target.checked; keepSaga(); dre
 $('btnKing').onclick = () => { if (!map.on || map.go || map.open < 0.9) return; map.king = true; pickPlace(2); if (!map.go) map.king = false; };   // whoever has met him may go straight back to him
 addEventListener('resize', () => { if (map.on) dressMap(); });
 addEventListener('keydown', (e) => { if (e.repeat || (e.code !== 'KeyM' && e.code !== 'Escape')) return; if (map.on && map.back) $('mapBack').onclick(); else if (e.code === 'KeyM') askMap(); });
-const askMap = () => { if (inGame() && !player.dead && !cineOn() && !hound.on && !map.on) openMap(phase); };   // in the middle of a battle: it waits, and goes on when the scroll is put away
+const askMap = () => { if (coop.on) { tell('兩個人打緊，唔可以暫停', 1600); return; } if (inGame() && !player.dead && !cineOn() && !hound.on && !map.on) openMap(phase); };   // in the middle of a battle: it waits, and goes on when the scroll is put away
 $('btnMapHud').onclick = askMap;
 function pickPlace(i) {
   if (!map.on || map.go || map.open < 0.9) return; const p = SAGA[i], b = spots[i];
@@ -159,7 +159,7 @@ function travel(i) {
   setTimeout(() => { goPlace(p.id); shutMap(); resetBattle(); phase = 'arrive'; }, 420);
 }
 function liftCurtain() {
-  if (!curtain.on || phase !== 'arrive') return; curtain.n++; if (curtain.n < 5 || performance.now() - curtain.t < 2600) return;
+  if (!curtain.on || phase !== 'arrive') return; curtain.n++; if (curtain.n < 5 || performance.now() - curtain.t < 2600 || stillDressing()) return;
   curtain.on = false; $('veil').className = 'off'; arrive.t = calmFlash || viewMode !== 'third' ? arrive.dur * 0.7 : 0; arrive.go = true;
 }
 // the first look at a place is from above and behind, then the camera comes down to the hero's shoulder

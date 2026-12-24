@@ -31,7 +31,9 @@
   </div>
 </div>
 <div id="topLine"><div id="status">準備中…</div><div id="hint"></div></div>
-<div id="bossBar"><div id="bossName">霜骸王</div><div class="bbar"><i id="bossFill"></i></div><div class="crack"><b id="crackName">破綻</b><div><i id="crackFill"></i></div></div><div id="page" aria-label="佢記住嘅招式"></div></div>
+<div id="bossBar"><div id="bossName">霜骸王</div><div class="bbar"><i id="bossFill"></i></div><div class="crack"><b id="crackName">破綻</b><div><i id="crackFill"></i></div></div><div id="page" aria-label="佢記住嘅招式"></div><div id="eyeMark" role="status"></div></div>
+<div id="mateBar"><canvas id="mateFace" width="176" height="176"></canvas><div><b>隊友</b><div class="bar hp"><div><i id="mateFill"></i></div></div><small id="mateSay"></small></div></div>
+<div id="mateTag"><b>隊友</b></div>
 <div id="kingCard" aria-hidden="true"><div><b>無字帝</b><i></i></div><small>長卷寫到呢度，夠喇。</small></div>
 <div id="banner"><div id="bannerMain"></div><div id="bannerSub"></div></div>
 <div id="elemWrap"><div id="skills"></div><div id="elems"></div></div>
@@ -56,6 +58,7 @@
     <div class="go">
       <button id="btnCam" class="primary" disabled>用手施法（開 Webcam）</button>
       <button id="btnMouse" class="secondary" disabled>用滑鼠玩</button>
+      <button id="btnDuo" class="secondary" disabled>兩個人一齊打頭目</button>
     </div>
     <div id="loading">載入角色同魔物中…</div>
     <nav>
@@ -94,6 +97,32 @@
       <button id="btnCredits" class="link">製作名單</button>
     </nav>
     <p class="warn">有強烈閃光效果。對閃光敏感嘅話，請喺設定開啟「減少閃光」。</p>
+  </div>
+</div>
+<div id="lobby" class="screen">
+  <div class="card">
+    <h2>兩個人，打一個頭目</h2>
+    <div id="lbDoor">
+      <p>一個人開房，將條連結傳俾隊友。隊友打開就會入到嚟。</p>
+      <button id="lbOpen" class="primary">開房</button>
+      <form id="lbForm"><label for="lbCode">有人開咗房？入佢個房號</label><span><input id="lbCode" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE"><button class="secondary">入房</button></span></form>
+    </div>
+    <div id="lbWait">
+      <p>將條連結傳俾隊友，或者話佢知個房號</p>
+      <b id="lbRoom"></b>
+      <button id="lbCopy" class="primary">複製邀請連結</button>
+    </div>
+    <div id="lbTeam">
+      <ul id="lbWho"><li><i></i><b>你</b><small></small></li><li><i></i><b>隊友</b><small></small></li></ul>
+      <div id="lbBoss" role="group" aria-label="打邊個頭目">
+        <button data-place="2" aria-pressed="true"><b>無字帝</b><span>雪墨峰。兩隻巨手，寫字落命令</span></button>
+        <button data-place="3" aria-pressed="false"><b>硯中人</b><span>硯海。佢望住邊個，就學邊個嘅招</span></button>
+      </div>
+      <div class="go"><button id="lbCam" class="primary">用手施法，準備好</button><button id="lbMouse" class="secondary">用滑鼠，準備好</button></div>
+    </div>
+    <p id="lbSay" role="status"></p>
+    <button id="lbBack" class="link">返回</button>
+    <p class="warn">兩部電腦會直接連線，對方嘅瀏覽器會見到你個網絡位址。配對用 PeerJS 嘅公開服務，佢只會收到房號同連線資料，唔會收到鏡頭畫面。</p>
   </div>
 </div>
 <div id="editor" class="screen">
@@ -146,7 +175,7 @@
 // No build step: edit a file, reload the page.
 // Always pick up the latest stylesheet (the local server lets browsers cache it).
 document.querySelector('link[href^="css/style.css"]').href = `css/style.css?v=${Date.now()}`;
-const FILES = ["core.js", "icons.js", "render.js", "places.js", "paint.js", "world.js", "effects.js", "mirror.js", "scenery.js", "turf.js", "remains.js", "fx-audio.js", "vfx.js", "smoke.js", "stone.js", "spells.js", "homing.js", "beasts.js", "monsters.js", "wilds.js", "game.js", "gestures.js", "input.js", "gait.js", "character.js", "cast.js", "skills.js", "thunder.js", "blade.js", "rift.js", "boss.js", "town.js", "peak.js", "emperor.js", "cinema.js", "arcana.js", "reactions.js", "hero.js", "anime.js", "outfit.js", "hound.js", "bite.js", "movement.js", "flight.js", "duel.js", "twin.js", "sea.js", "self.js", "perf.js", "debug.js", "map.js", "main.js"];
+const FILES = ["core.js", "icons.js", "render.js", "places.js", "paint.js", "world.js", "effects.js", "mirror.js", "scenery.js", "turf.js", "remains.js", "fx-audio.js", "vfx.js", "smoke.js", "stone.js", "spells.js", "homing.js", "beasts.js", "monsters.js", "wilds.js", "game.js", "gestures.js", "input.js", "gait.js", "character.js", "cast.js", "skills.js", "thunder.js", "blade.js", "rift.js", "boss.js", "town.js", "peak.js", "emperor.js", "cinema.js", "arcana.js", "reactions.js", "hero.js", "anime.js", "outfit.js", "hound.js", "bite.js", "movement.js", "flight.js", "duel.js", "twin.js", "sea.js", "self.js", "net.js", "mate.js", "coop.js", "perf.js", "debug.js", "map.js", "main.js"];
 const texts = await Promise.all(FILES.map(async (f) => {
   const r = await fetch(`js/${f}`, { cache: 'no-cache' });
   if (!r.ok) throw new Error(`Could not load js/${f} (${r.status})`);

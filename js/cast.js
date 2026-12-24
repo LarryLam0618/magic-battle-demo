@@ -15,7 +15,7 @@ const markHero = () => document.querySelectorAll('.heroPick button').forEach((b)
 // Only the chosen model is downloaded. The one on stage stays until the next is ready; a click during a download simply changes what comes after it.
 async function pickHero(id) {
   castId = id; try { localStorage.setItem('mb_hero', id); } catch (e) { /* private mode */ } markHero(); if (vrmState.loading) return;
-  const go = [$('btnCam'), $('btnMouse')], ready = !go[1].disabled; go.forEach((b) => { b.disabled = true; });
+  const go = [$('btnCam'), $('btnMouse'), $('btnDuo')], ready = !go[1].disabled; go.forEach((b) => { b.disabled = true; });
   while (vrmState.cast?.id !== castId) { const want = castId; await loadVRM(CAST[want].file, CAST[want].name, CAST[want]); if (want === castId) break; }
   if (vrmState.cast && vrmState.cast.id !== castId) castId = vrmState.cast.id;   // it could not be loaded: keep who is there
   markHero(); heroReady(); if (ready && !isMobile) { go.forEach((b) => { b.disabled = false; }); setLoading('準備好！'); }

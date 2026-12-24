@@ -215,11 +215,12 @@ $('calmChk').checked = calmFlash; $('calmChk').onchange = (e) => { calmFlash = e
 const FX = { gust: new THREE.Vector3(), rad: 0, lines: 0, center: new THREE.Vector3(), roll: 0, kick: new THREE.Vector3() };
 // a two-frame ink drawing at the moment of contact (rate-limited so the screen never strobes)
 function impactFrame(pos, dur, color) {
+  if (ghost) return;
   const now = performance.now(); FX.center.copy(pos);
   if (calmFlash || now - lastImpact < 700) return;
   lastImpact = now; impactTimer = Math.max(impactTimer, dur); post.uniforms.uImpCol.value.set(color.r, color.g, color.b).clampScalar(0, 1);
 }
-function punch(dir, amount, zoom = 0) { FX.kick.addScaledVector(dir, amount); FX.roll += rand(-1, 1) * amount * 0.12; FX.rad = Math.max(FX.rad, zoom); }
+function punch(dir, amount, zoom = 0) { if (ghost) return; FX.kick.addScaledVector(dir, amount); FX.roll += rand(-1, 1) * amount * 0.12; FX.rad = Math.max(FX.rad, zoom); }
 function updateVfx(dt, rawDt) {
   for (let i = sigils.length - 1; i >= 0; i--) {
     const o = sigils[i]; o.t += rawDt; if (o.t < 0) { o.s.group.visible = false; continue; }

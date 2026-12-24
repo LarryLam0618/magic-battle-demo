@@ -35,6 +35,10 @@ function fire(source) {
   cast = { t: 0, tier, source, dur: tier === 2 ? 0.2 : 0.1 }; lastFire = now;
   return true;
 }
+function throwSpell(el, tier, start, aimPt) {
+  if (tier === 0) { if (el.id === 'earth') spawnRockShot(start, aimPt, tier); else spawnBolt(el, tier, start, aimPt); }
+  else if (el.id === 'water') { spawnBolt(el, tier, start, aimPt); volley(0, aimPt); } else if (el.id === 'fire') chainBlast(aimPt); else if (el.id === 'earth') rockLance(start, aimPt); else gale(aimPt);
+}
 function release(tier, source) {
   const el = ELEMS[elem];
   player.mp -= TIER_COST[tier]; stats.casts[elem]++; wrote(ELEMS[elem].name); if (tier === 2) stats.ults++;
@@ -43,9 +47,7 @@ function release(tier, source) {
   if (tier === 2) { flashMsgUntil = 0; startCine(elem, aimPt); return; }   // the cinematic casts it when the cut-in ends
   charge = 0; overcharge = 0;
   const dir = aimPt.clone().sub(start).normalize();
-  if (tier === 0) { if (el.id === 'earth') spawnRockShot(start, aimPt, tier); else spawnBolt(el, tier, start, aimPt); }
-  else if (el.id === 'water') { spawnBolt(el, tier, start, aimPt); volley(elem, aimPt); } else if (el.id === 'fire') chainBlast(aimPt); else if (el.id === 'earth') rockLance(start, aimPt); else gale(aimPt);
-  muzzle(el, tier, start, dir);
+  throwSpell(el, tier, start, aimPt); muzzle(el, tier, start, dir); if (coop.on) mail('sp', tier, elem, ...flat3(start), ...flat3(aimPt));
   fovKick = 0.6 + tier * 0.4; recoil = 1; shake = Math.min(1, shake + 0.1 + tier * 0.15);
   if (el.id === 'water') sfxLaunch(0.4 + tier * 0.3); else if (el.id === 'fire') sfxFire(0.4 + tier * 0.3); else if (el.id === 'earth') sfxRock(0.3 + tier * 0.2); else sfxWind(0.4 + tier * 0.3);
   flashMsg = `${TIER_NAMES[tier]}・${SPELL_NAMES[tier][elem]}`; flashMsgUntil = performance.now() + 800;
@@ -97,7 +99,7 @@ function resetBattle() {
 // straight to the last fight
 function meetKing() { perf.grace = Math.max(perf.grace, 3); scarecrow.group.visible = false; startWave(raids().length - 1); }
 function launch() {
-  if (map.king) { map.king = false; if (raids().at(-1).emp) { meetKing(); return; } }
+  if (map.king) { map.king = false; if (raids().at(-1).emp || coop.on) { meetKing(); return; } }
   perf.grace = Math.max(perf.grace, 3);   // the first seconds in a new place say nothing about how fast this computer is
   if ($('skipTutChk').checked || saga.taught) { scarecrow.group.visible = false; startWave(0); }
   else {
@@ -172,11 +174,11 @@ function endGame(win) {
   const mm = Math.floor(stats.time / 60), ss = String(Math.floor(stats.time % 60)).padStart(2, '0');
   const gift = win ? winPlace(place.now.id, score) : null; $('endTitle').textContent = win ? '勝利' : '戰敗'; $('endPlace').textContent = place.now.name; $('endGift').textContent = gift ? (SAGA.every((p) => saga.won[p.id]) ? `取回最後一寶：${gift}，四寶齊喇` : `取回四寶之一：${gift}`) : ''; const lost = win ? null : raids()[waveIdx], king = !!(lost?.emp || lost?.self), who = lost?.self ? rival : foe; $('btnRetry').textContent = `再戰${who.def.name}`; $('btnRetry').style.display = king ? '' : 'none'; $('btnMap').className = win ? 'primary' : 'secondary'; $('btnAgain').className = win || king ? 'secondary' : 'primary'; $('btnAgain').style.display = lost?.self ? 'none' : ''; $('btnAgain').textContent = king ? '由第一波打過' : '再玩一次';
   $('endStats').innerHTML = `分數：<b>${score}</b><br>擊倒魔物：<b>${stats.kills}</b><br>${win ? '' : king ? `${who.def.name}仲剩：<b>${Math.max(1, Math.ceil(who.hp / who.maxHp * 100))}%</b><br>` : `去到：第 ${Math.max(1, waveIdx + 1)} 波<br>`}最常用屬性：<b>${stats.casts[fav] ? `${ELEMS[fav].name}系` : '—'}</b>${stats.casts[fav] ? `（${stats.casts[fav]} 次）` : ''}<br>上級魔法：<b>${stats.ults}</b> 次<br>最高連擊：<b>${stats.combo}</b>　元素反應：<b>${stats.reactions}</b> 次<br>時間：<b>${mm}:${ss}</b>`;
-  $('end').style.display = 'grid';
+  $('end').style.display = 'grid'; if (coop.on) duoEnd(win);
 }
-$('btnAgain').onclick = () => { initAudio(); startGame(); };
-$('btnRetry').onclick = () => { initAudio(); resetBattle(); meetKing(); };
-$('btnMap').onclick = () => { initAudio(); openMap(); };
+$('btnAgain').onclick = () => { initAudio(); if (coop.on) againTogether(duo.place === 2 ? 3 : 2); else startGame(); };
+$('btnRetry').onclick = () => { initAudio(); if (coop.on) againTogether(duo.place); else { resetBattle(); meetKing(); } };
+$('btnMap').onclick = () => { initAudio(); if (coop.on) partWays(); openMap(); };
 
 /* ======================= Stand-in character: Wizard (CC0), fetched only when the hero cannot be loaded ======================= */
 const wizard = { root: null, mixer: null, actions: {}, fist: null, cur: null, lockT: 0 };

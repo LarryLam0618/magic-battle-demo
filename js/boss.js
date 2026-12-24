@@ -5,6 +5,12 @@ function castSkyLightning(source) {
   if (player.mp < sk.cost) { flashMsg = '💤 魔力不足！'; flashMsgUntil = performance.now() + 700; return false; }
   player.mp -= sk.cost; skillCd.sky = sk.cd; wrote('天');
   const target = getAimHit(), center = target ? target.center(new THREE.Vector3()) : getAimPoint();
+  skyVolley(center); if (coop.on) mail('sky', center.x, center.z);
+  charCast(2); sfxThunder();
+  flashMsg = `🌩️ 天雷！（${source}）`; flashMsgUntil = performance.now() + 900;
+  return true;
+}
+function skyVolley(center) {
   center.y = groundH(center.x, center.z);
   spawnSigil(center.clone().setY(center.y + 18), tmpV.set(0, -1, 0).clone(), 9, 3, 1.4, { pal: PAL.thunder, open: 0.22, spin: 4 });
   let n = 0;
@@ -16,9 +22,6 @@ function castSkyLightning(source) {
     }
     return n < 7;
   } });
-  charCast(2); sfxThunder();
-  flashMsg = `🌩️ 天雷！（${source}）`; flashMsgUntil = performance.now() + 900;
-  return true;
 }
 function skyStrike(p, first) {
   const top = p.clone().add(new THREE.Vector3(rand(-3, 3), 18, rand(-3, 3)));

@@ -6,21 +6,25 @@
 // To draw it costs little: body, hair and everything worn stiffly are welded into one mesh with one paint; only what really hangs stays cloth.
 const twin = { on: false, of: null, rig: null, body: null, cloths: [], tails: [], legs: [], names: [], bones: [], spot: new THREE.Vector3(), yaw: 0, y: 0, pitch: 0, curl: 0, wind: 0, asked: false, h: 0, ghosts: [], gi: 0, seenAt: 0 };
 // what the hero's pose is made from, and the double's own set of it
-const LENT = [[move, {}], [fly, {}], [feet, {}], [slash, {}], [hound, {}], [cine, {}], [aim, {}]], lentNums = { charge: 0, overcharge: 0, recoil: 0, cast: null, elem: 0, poseK: 0, poseO: 0, poseM: 0, poseS: 0 }, [tMove, tFly, tFeet, tSlash, tHound, tCine, tAim] = LENT.map((p) => p[1]);
-function freshTwin() {
-  Object.assign(tMove, { x: 0, z: 0, vx: 0, vz: 0, px: 0, pz: 0, ax: 0, az: 0, aR: 0, aF: 0, go: false, dashT: 0, dashDir: 0, dashX: 0, dashZ: 0, dashK: 0, run: 0, ph: 0, brake: 0, way: 1.5, side: 1, back: false, tilt: 0, lx: 0, lz: 0, lag: 0 });
+const selfBags = () => [[move, {}], [fly, {}], [feet, {}], [slash, {}], [hound, {}], [cine, {}], [aim, {}]], selfNums = () => ({ charge: 0, overcharge: 0, recoil: 0, cast: null, elem: 0, poseK: 0, poseO: 0, poseM: 0, poseS: 0 });
+const LENT = selfBags(), lentNums = selfNums(), [tMove, tFly, tFeet, tSlash, tHound, tCine, tAim] = LENT.map((p) => p[1]);
+function freshSelf(bags, nums) {
+  const [tMove, tFly, tFeet, tSlash, tHound, tCine, tAim] = bags.map((p) => p[1]); Object.assign(tMove, { x: 0, z: 0, vx: 0, vz: 0, px: 0, pz: 0, ax: 0, az: 0, aR: 0, aF: 0, go: false, dashT: 0, dashDir: 0, dashX: 0, dashZ: 0, dashK: 0, run: 0, ph: 0, brake: 0, way: 1.5, side: 1, back: false, tilt: 0, lx: 0, lz: 0, lag: 0 });
   Object.assign(tFly, { h: 0, v: 0, k: 0, look: 0, lean: 0, bank: 0, lag: 0 }); Object.assign(tFeet, { w: 1, first: true, yaw: 0, left: newFoot(), right: newFoot() }); Object.assign(tSlash, { drawing: false, poseT: 0, px: 0, py: 0 }); Object.assign(tHound, { poseT: 0 }); Object.assign(tCine, { t: -1, dur: 1 }); Object.assign(tAim, { yaw: 0, pitch: 0 });
-  Object.assign(lentNums, { charge: 0, overcharge: 0, recoil: 0, cast: null, poseK: 0, poseO: 0, poseM: 0, poseS: 0 }); Object.assign(twin, { h: 0, asked: false, pitch: 0, curl: 0, wind: 0 });
+  Object.assign(nums, { charge: 0, overcharge: 0, recoil: 0, cast: null, poseK: 0, poseO: 0, poseM: 0, poseS: 0 });
 }
-const _tp = new THREE.Vector3(), _tq = new THREE.Quaternion();
-function asTwin(fn) {
-  const kept = LENT.map(([o, t]) => { const k = {}; for (const n in t) { k[n] = o[n]; o[n] = t[n]; } return k; }), n = lentNums, was = { charge, overcharge, recoil, cast, elem, poseK, poseO, poseM, poseS }, legs = hero.legs;
-  ({ charge, overcharge, recoil, cast, elem, poseK, poseO, poseM, poseS } = n); hero.legs = twin.legs; _tp.copy(charRoot.position); _tq.copy(charRoot.quaternion); mirrored = true;
+function freshTwin() { freshSelf(LENT, lentNums); Object.assign(twin, { h: 0, asked: false, pitch: 0, curl: 0, wind: 0 }); }
+const _tp = new THREE.Vector3(), _te = new THREE.Euler();   // the angles are kept, not a quaternion: turned past a right angle, one of those comes back as other angles, and only the one about y is written anew each frame
+// for as long as fn runs, the hero's state is somebody else's: the double's (turned: left to right), or that of the friend who fights beside you (mate.js)
+function lend(bags, n, theirLegs, turned, fn) {
+  const kept = bags.map(([o, t]) => { const k = {}; for (const n in t) { k[n] = o[n]; o[n] = t[n]; } return k; }), was = { charge, overcharge, recoil, cast, elem, poseK, poseO, poseM, poseS }, legs = hero.legs;
+  ({ charge, overcharge, recoil, cast, elem, poseK, poseO, poseM, poseS } = n); hero.legs = theirLegs; _tp.copy(charRoot.position); _te.copy(charRoot.rotation); mirrored = turned;
   try { return fn(); } finally {
-    mirrored = false; hero.legs = legs; Object.assign(n, { charge, overcharge, recoil, cast, elem, poseK, poseO, poseM, poseS }); ({ charge, overcharge, recoil, cast, elem, poseK, poseO, poseM, poseS } = was); LENT.forEach(([o, t], i) => { for (const k in t) { t[k] = o[k]; o[k] = kept[i][k]; } });
-    charRoot.position.copy(_tp); charRoot.quaternion.copy(_tq); charRoot.updateWorldMatrix(false, false);
+    mirrored = false; hero.legs = legs; Object.assign(n, { charge, overcharge, recoil, cast, elem, poseK, poseO, poseM, poseS }); ({ charge, overcharge, recoil, cast, elem, poseK, poseO, poseM, poseS } = was); bags.forEach(([o, t], i) => { for (const k in t) { t[k] = o[k]; o[k] = kept[i][k]; } });
+    charRoot.position.copy(_tp); charRoot.rotation.copy(_te); charRoot.updateWorldMatrix(false, false);
   }
 }
+const asTwin = (fn) => lend(LENT, lentNums, twin.legs, true, fn);
 
 /* ---- the paint: wet ink. White streaks where the brush ran dry, a cold rim from the paper sky; turned round (uFlip) it is bare paper with ink for its edges ---- */
 const twinU = { uTime: { value: 0 }, uFlip: { value: 0 }, uGone: { value: 0 }, uFlash: { value: 0 }, uHot: { value: new THREE.Color(1, 0.1, 0.05) }, uHotK: { value: 0.2 }, uEyes: { value: 1 }, uSkin: { value: 0 }, tN: { value: noiseTex }, tB: { value: brushTex }, uBlur: { value: new THREE.Vector3() } };
@@ -56,7 +60,7 @@ function dropTwin() {
 const TWIN_SKIP = /Outline|Eyeline|Eyelash|Brow|EyeHighlight|EyeWhite|EyeExtra|Mouth/i;
 function buildTwin() {
   const v = vrmState.vrm; if (v && twin.of === v) return true; dropTwin(); if (!v || !vrmState.rig) return false;
-  const rot = charRoot.quaternion.clone(), tilt = charModel.rotation.z; charRoot.quaternion.identity(); charModel.rotation.z = 0; charRoot.updateMatrixWorld(true);
+  const rot = charRoot.rotation.clone(), tilt = charModel.rotation.z; charRoot.quaternion.identity(); charModel.rotation.z = 0; charRoot.updateMatrixWorld(true);
   // the hero's joints, once more: only the joints of a person, in their resting places
   const top = v.humanoid.normalizedHumanBonesRoot, named = new Map(), twins = new Map(), at = new Map(), base = new THREE.Group(), rootQ = top.getWorldQuaternion(new THREE.Quaternion()); base.quaternion.copy(rootQ); twin.base = base; twin.turn = rootQ;
   for (const n of Object.keys(v.humanoid.normalizedHumanBones)) { const o = v.humanoid.getNormalizedBoneNode(n); if (o) named.set(o, n); }
@@ -84,7 +88,7 @@ function buildTwin() {
   twin.legs = hero.legs.map(limb); base.updateMatrixWorld(true);
   twin.cloths = hero.cloths.map((c) => { const q = dupGeo(c.geo), p = c.p.slice(), t = Object.assign(Object.create(Cloth.prototype), c, { bone: own(c.bone), p, q: c.q.slice(), geo: q, acc: 0, cx: undefined, cz: undefined, arm: c.arm && c.arm.map(limb) }); q.setAttribute('position', new THREE.BufferAttribute(p, 3).setUsage(THREE.DynamicDrawUsage)); q.computeVertexNormals(); t.meshes = [seen(new THREE.Mesh(q, twinMat({ map: mapOf(c.meshes[0].material), tone: 0.1 })))]; t.meshes[0].userData.sorts = 1; return t; });
   twin.tails = hero.tails.map((c) => { const q = dupGeo(c.geo), t = Object.assign(Object.create(BrushTail.prototype), c, { bone: own(c.bone), p: c.p.map((w) => w.clone()), q: c.q.map((w) => w.clone()), geo: q, tip: new THREE.Vector3(), acc: 0 }); for (const n of ['position', 'normal']) q.setAttribute(n, new THREE.BufferAttribute(c.geo.attributes[n].array.slice(), 3).setUsage(THREE.DynamicDrawUsage)); t.meshes = [seen(new THREE.Mesh(q, twinMat({ tone: 0.05 })))]; return t; });
-  charRoot.quaternion.copy(rot); charModel.rotation.z = tilt; charRoot.updateMatrixWorld(true);
+  charRoot.rotation.copy(rot); charModel.rotation.z = tilt; charRoot.updateMatrixWorld(true);
   // the same questions buildRig asked of the hero, asked of these joints. Built standing at the hero's place, facing straight ahead
   freshTwin(); twin.of = v; asTwin(() => { charRoot.position.set(0, 0, 0); charRoot.quaternion.identity(); charRoot.updateWorldMatrix(false, false); base.position.set(0, 0, 0); base.updateMatrixWorld(true); twin.rig = buildRig({ humanoid: { getNormalizedBoneNode: (n) => twins.get(n) || null } }); });
   for (let i = 0; i < 5; i++) { const s = new THREE.Skeleton(bones.slice(), sk.boneInverses), m = seen(new THREE.SkinnedMesh(g, twinGhostMat())); s.computeBoneTexture(); s.update = () => {}; m.bindMode = body.bindMode; m.bind(s, new THREE.Matrix4()); m.renderOrder = 4; twin.ghosts.push({ m, sk: s, k: 0 }); }

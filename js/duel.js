@@ -23,16 +23,18 @@ function newPart(kind, radius, center, hand = null) {
   const p = { kind, radius, hand, center, stun: 0, at: new THREE.Vector3(), dull: kind === 'robe', def: { name: '無字帝', boss: true, vast: true, fly: true, height: radius * 2 }, get alive() { return foe.alive; }, get weak() { return foe.weak; },
     // the robe turns most spells; the great ones go through it. One blast that reaches several parts of him counts in full only once
     soak(n) { if (foe.guard > 0) return 0; const k = kind === 'face' ? (foe.down > 0 ? 1.15 : 0.5) : kind === 'hand' ? (hand.stuck > 0 ? 0.9 : 0.4) : foe.down > 0 ? 0.6 : n >= 40 ? 0.75 : 0.28, again = simT === foe.hitAt && foe.hitBy !== p; foe.hitAt = simT; foe.hitBy = p; return again ? k * 0.25 : k; },
-    hit(dmg, dir, kb, el) { hurtFoe(p, el ? dmg : dmg * 0.6); }, numb() { p.chill = 0; if (hand && hand.stuck > 0) { hand.stuck += 1.2; popup('凍住隻手！', p.center(new THREE.Vector3()).setY(4), false, 'weak'); } } };
+    hit(dmg, dir, kb, el) { hurtFoe(p, el ? dmg : dmg * 0.6); }, numb() { p.chill = 0; if (hand && hand.stuck > 0) { hand.stuck += 1.2; popup('凍住隻手！', p.center(new THREE.Vector3()).setY(4), false, 'weak'); if (coop.on) mail('numb', hand.k); } } };
   p.body = { translation: () => p.center(p.at), linvel: () => NIL, rotation: () => STILL, mass: () => 1, setLinvel() {}, setAngvel() {}, setTranslation() {}, applyImpulse() {}, setGravityScale() {}, lockRotations() {}, setLinearDamping() {}, setAngularDamping() {} }; return p;
 }
 function hurtFoe(p, dmg) {
   if (!foe.alive || foe.guard > 0 || !(dmg > 0)) return; foe.hp -= dmg; foe.flash = Math.max(foe.flash, clamp(dmg / 170, 0.05, 0.26)); if (p.hand && p.hand.stuck > 0) { p.hand.pain = 1; loosenHim(dmg * 0.17); }
-  const next = STAGES[foe.stage + 1]; if (next && foe.hp <= foe.maxHp * next.from) { foe.hp = foe.maxHp * next.from; foe.stage++; takeBack(20, 40); drop(); foe.run = [change()]; } else if (foe.hp <= 0) { foe.hp = 0; falls(); }
+  const next = STAGES[foe.stage + 1]; if (coop.guest) { duo.owed += dmg; foe.hp = Math.max(foe.hp, next ? foe.maxHp * next.from : 1); return; }
+  if (next && foe.hp <= foe.maxHp * next.from) { cue('change', foe.stage + 1); changeTo(foe.stage + 1); } else if (foe.hp <= 0) { cue('falls'); falls(); }
 }
+function changeTo(n) { foe.hp = foe.maxHp * STAGES[n].from; foe.stage = n; takeBack(20, 40); drop(); foe.run = [change()]; }
 // strength taken back from him
 function takeBack(hp, mp) { player.hp = Math.min(player.maxHp, player.hp + hp); player.mp = Math.min(player.maxMp, player.mp + mp); popup(`+${hp} HP`, PLAYER_POS.clone().add(tmpV.set(0, 2.3, 0)), false, 'gold'); for (let i = 0; i < 26 * QF; i++) { const a = rand(0, 6.28), r = rand(0.4, 1.4); worldFX.spawn(PLAYER_POS.x + Math.cos(a) * r, PLAYER_POS.y + rand(0, 1), PLAYER_POS.z + Math.sin(a) * r, -Math.cos(a), rand(1.5, 4), -Math.sin(a), rand(0.5, 1), rand(0.05, 0.12), C(0xfff4d0), C(0xffb84a), 0.5, 1); } }
-function loosenHim(v) { if (foe.down > 0 || foe.guard > 0 || !foe.alive) return; foe.crack = Math.min(100, foe.crack + v); if (foe.crack >= 100) { drop(); foe.run = [slump()]; } }
+function loosenHim(v) { if (foe.down > 0 || foe.guard > 0 || !foe.alive) return; if (coop.guest) { duo.crack += v; return; } foe.crack = Math.min(100, foe.crack + v * (coop.on ? 0.7 : 1)); if (foe.crack >= 100) { cue('slump'); drop(); foe.run = [slump()]; } }
 // whatever he was doing is broken off
 function drop() { for (const m of foe.marks) m.end(); foe.marks.length = 0; for (const s of foe.seals) { s.on = false; s.g.visible = false; } for (const w of foe.words) if (w.alive) w.fade(); foe.kneel = 0; foe.ban = -1; foe.warn = 0; for (const h of emp.hands) { h.stuck = 0; h.wall = null; h.manual = h.hot = false; rest(h); } }
 
@@ -75,9 +77,9 @@ function moveHands(dt) {
 const sfxHand = () => { if (!actx) return; noise(0.8, 'lowpass', 160, 420, 0.34, 1); tone('sine', 46, 70, 0.8, 0.26); }, sfxLock = () => { if (actx) { tone('square', 1320, 1320, 0.05, 0.05); tone('sine', 220, 110, 0.18, 0.16); } }, sfxSlam = () => { if (!actx) return; sfxBoom(1.1); noise(0.5, 'lowpass', 2600, 120, 0.6); tone('sine', 78, 24, 0.9, 0.55); noise(1.4, 'lowpass', 300, 50, 0.3, 1, 0.12); };
 const sfxKing = (g = 0.2, d = 1.6) => { sfxVoice([46, 58, 52, 38], d, g, 260, 13); sfxVoice([92, 118, 104, 74], d, g * 0.5, 620, 19); if (actx) noise(d, 'lowpass', 240, 90, g * 0.9); }, sfxGong = (g = 1) => { if (!actx) return; for (const [f, a, d] of [[62, 0.40, 3.2], [98, 0.24, 2.8], [147.6, 0.15, 2.4], [211, 0.10, 2.0], [283, 0.07, 1.6], [397, 0.05, 1.1]]) tone('sine', f * 1.01, f, d, a * g); noise(0.3, 'bandpass', 900, 300, 0.2 * g, 1.2); };
 function* palm(h) {   // the shadow of a hand comes after the hero, stands still, and then the hand itself is there
-  const S = now3(), a = { x: PLAYER_POS.x, z: PLAYER_POS.z }, m = mark('palm', a.x, a.z, 4.6, 6.4, { side: h.k }), all = S.shadow + S.lock; h.busy = true; let yaw = 0; sfxHand(); tellOnce('palm', '⚠️ 地上嘅掌影跟住你：佢一停定就閃開', 2400);
+  cue('palm', h.k); const S = now3(), Q = quarry(), P = Q.p, a = { x: P.x, z: P.z }, m = mark('palm', a.x, a.z, 4.6, 6.4, { side: h.k }), all = S.shadow + S.lock; h.busy = true; let yaw = 0; sfxHand(); tellOnce('palm', '⚠️ 地上嘅掌影跟住你：佢一停定就閃開', 2400);
   const over = (y, back, tip, rate) => { yaw = Math.atan2(a.x - EMP.shoulder[0] * EMP.size * h.k, a.z - EMP.z); m.at(a.x, a.z, yaw); goTo(h, a.x - Math.sin(yaw) * back, y, a.z - Math.cos(yaw) * back, tip, yaw, 0, OPEN, rate, 0.24, 0.05); };   // held up like a wall, with the palm towards the hero
-  for (let t = 0; t < S.shadow; t += foe.dt) { const e = 1 - Math.exp(-foe.dt * 7); const L = S.lead * 2 * t / S.shadow; a.x += (PLAYER_POS.x + move.vx * L - a.x) * e; a.z += (PLAYER_POS.z + move.vz * L - a.z) * e; m.u.uT.value = t / all; over(8.6, 11.5, -1.12, 6); yield; }
+  for (let t = 0; t < S.shadow; t += foe.dt) { const e = 1 - Math.exp(-foe.dt * 7); const L = S.lead * 2 * t / S.shadow; a.x += (P.x + Q.vx * L - a.x) * e; a.z += (P.z + Q.vz * L - a.z) * e; m.u.uT.value = t / all; over(8.6, 11.5, -1.12, 6); yield; }
   m.u.uLock.value = 1; h.hot = true; sfxLock(); for (let t = 0; t < S.lock; t += foe.dt) { m.u.uT.value = (S.shadow + t) / all; over(10.6, 13, -1.35, 7); yield; }
   h.manual = true; const p0 = h.pos.clone(), r0 = h.rot.x, X = a.x - Math.sin(yaw) * 2.6, Z = a.z - Math.cos(yaw) * 2.6; yield* during(0.17, (k) => { const e = Math.pow(k, 1.6); h.pos.set(p0.x + (X - p0.x) * e, p0.y + (1.1 - p0.y) * e + 5 * Math.sin(k * Math.PI) * (1 - k), p0.z + (Z - p0.z) * e); h.rot.set(r0 * (1 - e), yaw, 0); });
   h.manual = h.hot = false; goTo(h, h.pos.x, 1.1, h.pos.z, 0, yaw, 0, [0.02, 0.02, 0.02, 0.05], 20, 0.26, 0.0); m.end();
@@ -87,8 +89,8 @@ function* palm(h) {   // the shadow of a hand comes after the hero, stands still
   h.stuck = 0; h.wall = null; if (actx) noise(0.35, 'bandpass', 700, 1800, 0.2, 1); dustKick(a.x, a.z, 0.8, 8, SMOKE.snow); rest(h);
 }
 function* palms() { const a = Math.random() < 0.5 ? 1 : -1, n = foe.stage > 1 ? 3 : 2; for (let i = 0; i < n; i++) { const h = handOf(i % 2 ? -a : a); while (h.busy) yield; foe.run.push(palm(h)); yield* pause(foe.stage > 1 ? 1.15 : 1.45); } while (emp.hands.some((h) => h.busy)) yield; }
-function* sweep(h) {   // the whole forearm, from one side of the pool to the other
-  const S = now3(), s = h.k, z = clamp(PLAYER_POS.z, -23, 3), m = mark('strip', 0, z, 20.5, 3.3, { side: -s }); h.busy = true; sfxHand(); tellOnce('sweep', '⚠️ 橫掃：飛起，或者行出紅色地帶', 2400);
+function* sweep(h, z = clamp(quarry().p.z, -23, 3)) {   // the whole forearm, from one side of the pool to the other
+  cue('sweep', h.k, z); const S = now3(), s = h.k, m = mark('strip', 0, z, 20.5, 3.3, { side: -s }); h.busy = true; sfxHand(); tellOnce('sweep', '⚠️ 橫掃：飛起，或者行出紅色地帶', 2400);
   const put = (x, r) => goTo(h, x * s, 2.7, z - 3.4, 0.05, 0, -s * 1.35, [0.12, 0.10, 0.12, 0.16], r, 0.07, 0.1); put(24, 5); yield* during(S.sweep, (k) => { m.u.uT.value = k; h.hot = k > 0.6; if (k > 0.75) put(26, 7); }); m.u.uLock.value = 1;
   if (actx) { noise(0.75, 'bandpass', 220, 1500, 0.55, 0.8); tone('sine', 60, 42, 0.7, 0.4); } h.manual = true; const x0 = h.pos.x; let hit = false, trail = 0;
   yield* during(0.62, (k) => { const e = k * k * (3 - 2 * k), was = h.pos.x; h.pos.x = x0 + (-23 * s - x0) * e; h.pos.y = 2.4; if (!hit && Math.min(Math.abs(h.pos.x - PLAYER_POS.x), Math.abs(was - PLAYER_POS.x)) < 2.6 && Math.abs(PLAYER_POS.z - z) < 3.5 && fly.h < 3.6) { hit = true; smite(22); }
@@ -105,24 +107,25 @@ const sealGeo = () => { const S = new EmpShape(), J = EK.jade; S.put(new THREE.B
   const c = [[-1.2, 2.2], [-1.0, 3.2], [-0.1, 3.7], [0.7, 3.1], [1.4, 3.6], [1.7, 2.6]]; for (let i = 0; i < 40; i++) { const t = i / 39 * (c.length - 1), k = Math.min(c.length - 2, Math.floor(t)), f = t - k, x = c[k][0] + (c[k + 1][0] - c[k][0]) * f, y = c[k][1] + (c[k + 1][1] - c[k][1]) * f; S.put(new THREE.IcosahedronGeometry(0.5 + 0.25 * Math.sin(i / 39 * 3.14), 1), eAt(x, y, Math.sin(i * 0.35) * 0.35), J, [-1, 0]); if (i % 4 === 0) S.put(new THREE.ConeGeometry(0.2, 0.7, 5), eAt(x, y + 0.7, Math.sin(i * 0.35) * 0.35), EK.gold); } return S.geo(); };   // a coiled beast for a handle
 function newSeal() { let s = foe.seals.find((v) => !v.on); if (!s) { const U = { uGone: { value: 0 }, uWarn: { value: 0 } }, g = new THREE.Group(), ms = empMats(EMP_VS, U, THREE.DoubleSide); foe.sealGeo ||= sealGeo(); for (const m of ms) { const o = new THREE.Mesh(foe.sealGeo, m); o.frustumCulled = false; g.add(o); } g.scale.setScalar(0.88); scene.add(g); s = { g, U, on: false }; foe.seals.push(s); } s.on = true; s.U.uGone.value = 0; s.g.visible = true; return s; }
 function* oneSeal(x, z) {
+  cue('seal', x, z);
   const T = now3().seal, m = mark('square', x, z, 3.0, 3.0), s = newSeal(), y0 = 30, spin = rand(-0.2, 0.2); s.g.rotation.y = 0; if (actx) tone('sine', 1500, 340, T, 0.05);
   yield* during(T, (k) => { m.u.uT.value = k; const e = k < 0.78 ? k * 0.12 : 0.0936 + Math.pow((k - 0.78) / 0.22, 2) * 0.9064; s.g.position.set(x, y0 + (1.6 - y0) * e, z); s.g.rotation.y = spin * (1 - e); }); m.end(); const under = Math.abs(PLAYER_POS.x - x) < 3.0 && Math.abs(PLAYER_POS.z - z) < 3.0 && fly.h < 5.5; if (under) smite(22);
   const c = new THREE.Vector3(x, groundH(x, z), z); sfxSlam(); sfxRock(1); addShake(0.8, c); dustRing(x, z, 5, SMOKE.snow, 36); shockFront(c, 14, 0.7); spawnDebris(c.clone().setY(c.y + 0.3), 8, 0.9, iceMat, 1.2); damageStructures(c.clone().setY(c.y + 1), 3.2, 2); const p = mark('print', x, z, 2.7, 2.7); p.fade = 6;
   yield* pause(under ? 0.12 : 0.9); yield* during(under ? 0.4 : 0.8, (k) => { s.U.uGone.value = k; }); s.on = false; s.g.visible = false;
 }
 function* seals(h = handOf(Math.random() < 0.5 ? 1 : -1)) {
-  const n = foe.stage + 1; h.busy = true; goTo(h, 9 * h.k, 15, -36, -0.9, 0, 0, OPEN, 4, 0.2); sfxHand(); tellOnce('seal', '⚠️ 玉璽要蓋落嚟：行出紅框！', 2200); yield* pause(0.45);
-  for (let i = 0; i < n; i++) { const a = rand(0, 6.28), r = i ? rand(3.5, 6) : 0; foe.run.push(oneSeal(clamp(PLAYER_POS.x + move.vx * 0.35 + Math.cos(a) * r, -16, 16), clamp(PLAYER_POS.z + move.vz * 0.35 + Math.sin(a) * r, -27, 8))); yield* pause(0.6); } goTo(h, 9 * h.k, 4, -33, 0.1, 0, 0, OPEN, 7, 0.2); yield* pause(now3().seal); rest(h);
+  cue('seals', h.k); const n = foe.stage + 1; h.busy = true; goTo(h, 9 * h.k, 15, -36, -0.9, 0, 0, OPEN, 4, 0.2); sfxHand(); tellOnce('seal', '⚠️ 玉璽要蓋落嚟：行出紅框！', 2200); yield* pause(0.45);
+  for (let i = 0; i < n; i++) { const a = rand(0, 6.28), r = i ? rand(3.5, 6) : 0, Q = quarry(); if (!coop.guest) foe.run.push(oneSeal(clamp(Q.p.x + Q.vx * 0.35 + Math.cos(a) * r, -16, 16), clamp(Q.p.z + Q.vz * 0.35 + Math.sin(a) * r, -27, 8))); yield* pause(0.6); } goTo(h, 9 * h.k, 4, -33, 0.1, 0, 0, OPEN, 7, 0.2); yield* pause(now3().seal); rest(h);
 }
 function* oneLine(ox, ang, T) {   // a stroke of red, from his side of the pool right through the hero and out behind
-  const oz = -31, L = 23, dx = Math.sin(ang), dz = Math.cos(ang), m = mark('line', ox + dx * L, oz + dz * L, 2.0, L, { yaw: ang }); if (actx) noise(T * 0.6, 'bandpass', 900, 2600, 0.16, 1.4); yield* during(T, (k) => { m.u.uT.value = k; m.u.uLock.value = k > 0.8 ? 1 : 0; }); m.end();
+  cue('line', ox, ang, T); const oz = -31, L = 23, dx = Math.sin(ang), dz = Math.cos(ang), m = mark('line', ox + dx * L, oz + dz * L, 2.0, L, { yaw: ang }); if (actx) noise(T * 0.6, 'bandpass', 900, 2600, 0.16, 1.4); yield* during(T, (k) => { m.u.uT.value = k; m.u.uLock.value = k > 0.8 ? 1 : 0; }); m.end();
   const u = PLAYER_POS.x - ox, v = PLAYER_POS.z - oz, along = u * dx + v * dz, off = Math.abs(u * dz - v * dx); if (off < 1.6 && along > 0 && along < L * 2 && fly.h < 4.4) smite(16);
   const pts = Array.from({ length: SCAR_N }, (_, i) => { const t = i / (SCAR_N - 1) * L * 2, w = Math.sin(t * 0.8) * 0.12; return { x: ox + dx * t + dz * w, z: oz + dz * t - dx * w, w: Math.min(1, i / 3) }; }); carve(pts, 0.5, 220); sfxSlash(2); if (actx) noise(0.5, 'lowpass', 1800, 140, 0.4); addShake(0.35, PLAYER_POS);
   for (let i = 0; i < 15; i++) { const t = (i + 0.5) / 15 * L * 2, p = new THREE.Vector3(ox + dx * t, 0.1, oz + dz * t); if (i % 3 === 0) spawnSpikes(p, AXIS_Y, 0.8, 9, INK_PAL.core, INK_PAL.body); for (let j = 0; j < 3 * PQ; j++) puff(p.x + rand(-0.6, 0.6), 0.1, p.z + rand(-0.6, 0.6), rand(-1, 1), rand(4, 11), rand(-1, 1), { life: rand(0.5, 1.0), s0: 0.15, s1: rand(0.3, 0.7), drag: 3.4, heat: 0.8, cool: 0.25, kind: INK_SMOKE, tear: 0.2 }); }
 }
 function* lines(h = handOf(Math.random() < 0.5 ? 1 : -1)) {
-  const n = foe.stage + 1; h.busy = true; goTo(h, 8 * h.k, 9, -34, 0.25, 0, 0, POINT, 6, 0.05, 0.9); tellOnce('line', '⚠️ 朱批：行開條紅線，或者開護盾', 2200); yield* pause(0.35);
-  for (let i = 0; i < n; i++) { const ox = i % 3 === 0 ? 0 : i % 3 === 1 ? -9 : 9; goTo(h, 8 * h.k + ox * 0.2, 5.5, -33, 0.45, 0, 0, POINT, 9, 0.05, 0.9); foe.run.push(oneLine(ox, Math.atan2(PLAYER_POS.x - ox, PLAYER_POS.z + 31), now3().line)); yield* pause(0.5); } yield* pause(now3().line * 0.7); rest(h);
+  cue('lines', h.k); const n = foe.stage + 1; h.busy = true; goTo(h, 8 * h.k, 9, -34, 0.25, 0, 0, POINT, 6, 0.05, 0.9); tellOnce('line', '⚠️ 朱批：行開條紅線，或者開護盾', 2200); yield* pause(0.35);
+  for (let i = 0; i < n; i++) { const ox = i % 3 === 0 ? 0 : i % 3 === 1 ? -9 : 9; goTo(h, 8 * h.k + ox * 0.2, 5.5, -33, 0.45, 0, 0, POINT, 9, 0.05, 0.9); if (!coop.guest) foe.run.push(oneLine(ox, Math.atan2(quarry().p.x - ox, quarry().p.z + 31), now3().line)); yield* pause(0.5); } yield* pause(now3().line * 0.7); rest(h);
 }
 
 /* ---- words. Each is kept as a picture: red says where there is ink, green how late in the writing it comes ---- */
@@ -151,14 +154,15 @@ function newWord(kind, x, y, z) {
   w.u.uGo.value = 0; w.u.uDone.value = 0; w.u.uCut.value = 0; w.u.uA.value = 1; w.m.scale.setScalar(W.size * 1.3); w.m.visible = true; hittables.push(w); return w;
 }
 const unlist = (h) => { const i = hittables.indexOf(h); if (i >= 0) hittables.splice(i, 1); };
-function broken(w, dir) {   // the stroke that undoes a stroke
+function broken(w, dir, theirs = false) {   // the stroke that undoes a stroke
+  if (coop.on && !theirs) mail('broke', w.kind);
   w.alive = false; w.cut = 0.001; unlist(w); w.u.uAng.value = w.ang ?? (dir ? Math.atan2(dir.y, dir.x) : -0.6); const p = w.pos.clone(); if (w.kind === 'ban') foe.ban = -1; if (w.kind === 'kneel') foe.kneel = 0;
   popup(`斬破「${w.W.ch}」！`, p.clone().setY(p.y + 2), true, 'gold'); score += 60; takeBack(w.kind === 'doom' ? 15 : 8, 18); starFlash(p, 8, INK_PAL, 0.2); spawnWave(p, 0.9, 0.7, 0.5); slowmo.t = Math.max(slowmo.t, 0.45); hitStop = Math.max(hitStop, 0.09); addShake(0.4, p); sfxCut(); sfxGong(0.35); if (actx) [1568, 2093, 2637].forEach((f, i) => tone('triangle', f, f * 0.97, 0.5, 0.07, i * 0.05));
   for (let i = 0; i < 22 * PQ + 6; i++) { tmpV.randomDirection(); puff(p.x + tmpV.x * 2, p.y + tmpV.y * 2, p.z, tmpV.x * 7, tmpV.y * 7 + 1, tmpV.z * 4 + 2, { life: rand(0.5, 1.1), s0: 0.2, s1: rand(0.4, 1.0), drag: 4, kind: INK_SMOKE, heat: 0.6, tear: 0.12, floor: false }); }
-  sfxKing(0.10, 0.6); emp.jolt = 1; loosenHim(w.kind === 'doom' ? 50 : 30);
+  sfxKing(0.10, 0.6); emp.jolt = 1; if (!coop.guest) loosenHim(w.kind === 'doom' ? 50 : 30);
 }
 function* write(kind, x, y, z, k, free = false) {   // his finger goes along every stroke
-  const W = WORDS[kind], T = W.dur[foe.stage], w = newWord(kind, x, y, z), h = handOf(k), S = W.strokes; while (h.busy) yield; h.busy = true; let last = -1; sfxGong(0.5); tell(`✍️ 佢寫緊「${W.ch}」：用墨刃斬爛個字！`, Math.min(2600, T * 800));
+  cue('word', kind, x, y, z, k); const W = WORDS[kind], T = W.dur[foe.stage], w = newWord(kind, x, y, z), h = handOf(k), S = W.strokes; while (h.busy) yield; h.busy = true; let last = -1; sfxGong(0.5); tell(`✍️ 佢寫緊「${W.ch}」：用墨刃斬爛個字！`, Math.min(2600, T * 800));
   while (w.t < T && w.alive) { w.t += foe.dt; const go = Math.min(0.9999, w.t / T), i = Math.floor(go * S.length), s = S[i], f = go * S.length - i, n = s.length / 2 - 1, j = Math.min(n - 1, Math.floor(f * n)), g = f * n - j, u = s[j * 2] + (s[j * 2 + 2] - s[j * 2]) * g, v = s[j * 2 + 1] + (s[j * 2 + 3] - s[j * 2 + 1]) * g; w.u.uGo.value = go; goTo(h, x + (u - 0.5) * 2 * W.size + 1.4 * k, y + (0.5 - v) * 2 * W.size, z - 7.8, -0.02, 0, 0, POINT, 15, 0.03, 0.9);
     if (i !== last) { last = i; if (actx) { noise(0.24, 'bandpass', 480 + i * 45, 1500 + i * 80, 0.24, 1.1); tone('sine', 74, 52, 0.25, kind === 'doom' ? 0.34 : 0.18); } if (kind === 'doom') addShake(0.06 + 0.02 * i, PLAYER_POS); } yield; }
   if (!w.alive) { goTo(h, h.pos.x + 3 * k, h.pos.y + 4, h.pos.z - 4, -0.7, 0, 0, OPEN, 9, 0.3); yield* pause(0.5); rest(h); return; } rest(h); w.done = true; w.u.uGo.value = 1.01; ORDERS[kind](w);
@@ -177,10 +181,10 @@ function updateWords(dt) {
 }
 
 /* ---- how he rules: one thing after the other, never the same twice ---- */
-const DEEDS = { palm: () => palm(handOf(PLAYER_POS.x + rand(-6, 6) > 0 ? 1 : -1)), palms, sweep: () => sweep(handOf(Math.random() < 0.5 ? 1 : -1)), sweeps, cross, broom, storm, seal: () => seals(), line: () => lines(), lines: () => lines(), ban, kneel, doom };
+const DEEDS = { palm: () => palm(handOf(quarry().p.x + rand(-6, 6) > 0 ? 1 : -1)), palms, sweep: () => sweep(handOf(Math.random() < 0.5 ? 1 : -1)), sweeps, cross, broom, storm, seal: () => seals(), line: () => lines(), lines: () => lines(), ban, kneel, doom };
 // once the mask has cracked there is no standing still any more: whatever his hands are doing, red strokes keep coming down where the hero is going to be
-function* pester() { for (;;) { yield* pause(foe.stage > 1 ? rand(2.6, 3.6) : rand(3.8, 5.2)); if (foe.marks.filter((m) => m.on && m.u.uKind.value === MARK_KIND.line).length > 1) continue; const ox = rand(-13, 13), T = now3().line; foe.run.push(oneLine(ox, Math.atan2(PLAYER_POS.x + move.vx * T * 0.55 - ox, PLAYER_POS.z + move.vz * T * 0.55 + 31), T)); } }
-function* reign() { yield* pause(0.9); if (foe.stage > 0) foe.run.push(pester()); foe.deck = []; for (;;) { if (!foe.deck.length) foe.deck = [...now3().deck]; const d = foe.deck.shift(); yield* DEEDS[d](); while (emp.hands.some((h) => h.busy && h.stuck <= 0)) yield; yield* pause(now3().gap); } }
+function* pester() { for (;;) { yield* pause(foe.stage > 1 ? rand(2.6, 3.6) : rand(3.8, 5.2)); if (foe.marks.filter((m) => m.on && m.u.uKind.value === MARK_KIND.line).length > 1) continue; const ox = rand(-13, 13), T = now3().line, Q = quarry(); foe.run.push(oneLine(ox, Math.atan2(Q.p.x + Q.vx * T * 0.55 - ox, Q.p.z + Q.vz * T * 0.55 + 31), T)); } }
+function* reign() { if (coop.guest) return; yield* pause(0.9); if (foe.stage > 0) foe.run.push(pester()); foe.deck = []; for (;;) { if (!foe.deck.length) foe.deck = [...now3().deck]; const d = foe.deck.shift(); turnEye(); yield* DEEDS[d](); while (emp.hands.some((h) => h.busy && h.stuck <= 0)) yield; yield* pause(now3().gap); } }
 // his bearing breaks: the face comes down to the edge of the cliff
 function* slump() {
   foe.down = 7; takeBack(12, 30); banner('破綻！', '佢塊面跌咗落嚟，趁而家打！', 2200); slowmo.t = Math.max(slowmo.t, 0.6); sfxKing(0.2, 1.2); sfxGong(0.6); for (const h of emp.hands) { h.busy = true; goTo(h, 17.5 * h.k, 1.2, -27, 0, 0.5 * h.k, 0, [0.6, 0.55, 0.6, 0.7], 3.5, 0.2); } emp.bow = 1; yield* pause(0.55); { const c = facePos(new THREE.Vector3()); sfxSlam(); addShake(0.9, c); dustRing(c.x, c.z, 8, SMOKE.snow, 50); shockFront(c.clone().setY(0), 22, 0.8); }
@@ -224,8 +228,8 @@ function* enter(brief) {
   emp.nod = 0; for (const h of emp.hands) rest(h); foe.guard = 0; bossRef = foe; $('bossBar').style.display = 'block'; $('bossBar').classList.add('king'); saga.foe = true; keepSaga(); foe.run.push(reign());
 }
 function faceKing() {
-  buildEmperor(); showEmperor(true); foe.told.clear(); Object.assign(foe, { on: true, alive: true, stage: 0, crack: 0, down: 0, guard: 1e9, kneel: 0, ban: -1, hp: foe.def.hp, maxHp: foe.def.hp, flash: 0, t: 0, fall: 0 }); Object.assign(emp, { snap: 0, bow: 0, bowK: 0, nod: 0, nodK: 0, jolt: 0 }); for (const k of ['uCrack', 'uEyes', 'uGone', 'uBurn', 'uFlash', 'uWarn']) empU[k].value = 0; empU.uHot.value.copy(PAL.water.hot); empU.uGlow.value.copy(PAL.water.body);
-  if (!foe.parts.length) foe.parts = [newPart('face', 3.3, facePos), ...emp.hands.map((h) => newPart('hand', 2.7, (o) => palmPos(h, o), h)), newPart('robe', 6.6, chestPos)]; for (const p of foe.parts) { p.mark = null; p.chill = 0; hittables.push(p); } foe.run = [enter(!!saga.foe && foe.met)]; foe.met = true;
+  buildEmperor(); showEmperor(true); foe.told.clear(); const full = foe.def.hp * (coop.on ? DUO_HP.emp : 1); Object.assign(foe, { on: true, alive: true, stage: 0, crack: 0, down: 0, guard: 1e9, kneel: 0, ban: -1, hp: full, maxHp: full, flash: 0, t: 0, fall: 0 }); Object.assign(emp, { snap: 0, bow: 0, bowK: 0, nod: 0, nodK: 0, jolt: 0 }); for (const k of ['uCrack', 'uEyes', 'uGone', 'uBurn', 'uFlash', 'uWarn']) empU[k].value = 0; empU.uHot.value.copy(PAL.water.hot); empU.uGlow.value.copy(PAL.water.body);
+  if (!foe.parts.length) foe.parts = [newPart('face', 3.3, facePos), ...emp.hands.map((h) => newPart('hand', 2.7, (o) => palmPos(h, o), h)), newPart('robe', 6.6, chestPos)]; for (const p of foe.parts) { p.mark = null; p.chill = 0; hittables.push(p); } foe.run = [enter(coop.on ? coop.brief : !!saga.foe && foe.met)]; foe.met = true;
 }
 function clearFoe() {   // nothing of him is left lying about
   if (!foe.on && !foe.fall) return; drop(); for (const w of foe.words) { w.on = false; w.m.visible = false; } for (const s of foe.seals) s.g.visible = false; Object.assign(foe, { on: false, alive: false, run: [], fall: 0, stage: 0 }); peak.calm = 0; strikeOut.m.visible = false; homing2.m.visible = false; showEmperor(false); $('bossBar').classList.remove('king'); $('kingCard').classList.remove('go');
@@ -250,13 +254,13 @@ function inPeril() {
 }
 function updateFoe(dt, raw) {
   const here = foe.on && foe.alive && inGame(); foe.tilt += ((here && emp.rise > 0.9 ? (foe.down > 0 ? 0.0 : viewMode === 'third' ? 0.11 : 0.16) : rival.big && rival.alive ? 0.10 : 0) - foe.tilt) * (1 - Math.exp(-raw * 2)); foe.far += ((here && emp.rise > 0.9 ? 1 : 0) - foe.far) * (1 - Math.exp(-raw * 1.8)); if (dt > 0 || !here) { const d = here && !player.dead && !cineOn() ? inPeril() : 0; if (d !== foe.peril) { foe.peril = d; perilEl.className = d > 1 ? 'on now' : d ? 'on' : ''; } } if (!foe.on || dt <= 0) return; foe.dt = dt; foe.t += dt;
-  if (player.dead && foe.run.length && foe.alive) { drop(); foe.run = []; emp.nod = 0.1; }
+  if (allDown() && foe.run.length && foe.alive) { drop(); foe.run = []; emp.nod = 0.1; }
   for (const g of [...foe.run]) { const i = foe.run.indexOf(g); if (i < 0) continue; if (g.next().done) { const j = foe.run.indexOf(g); if (j >= 0) foe.run.splice(j, 1); } }
   foe.kneel = Math.max(0, foe.kneel - dt); if (foe.ban >= 0 && (foe.banT -= dt) <= 0) foe.ban = -1; if (foe.crack > 0 && foe.down <= 0) foe.crack = Math.max(0, foe.crack - dt * 1.6); if (foe.guard > 0 && foe.guard < 1e8) foe.guard = Math.max(0, foe.guard - dt);
   foe.flash *= Math.exp(-dt * 9); empU.uFlash.value = foe.flash; for (const m of foe.marks) { m.u.uTime.value += dt; m.u.uPale.value = foe.stage > 1 ? 1 : 0; if (m.fade > 0) { m.fade -= dt; m.u.uA.value = Math.min(1, m.fade / 2.5); if (m.fade <= 0) m.end(); } } foe.marks = foe.marks.filter((m) => m.on);
   const to = PAL[foe.weak], e = 1 - Math.exp(-dt * 2.2); empU.uHot.value.lerp(to.hot, e); empU.uGlow.value.lerp(to.body, e); if (foe.stage > 0) { foe.blink -= dt; if (foe.guard <= 0 && foe.alive) empU.uEyes.value = foe.blink < 0.16 ? 0.12 + 0.88 * Math.abs(foe.blink - 0.08) / 0.08 : 1; if (foe.blink <= 0) foe.blink = rand(1.6, 5); }
   // he looks at the hero, always
-  const f = facePos(_fa), dx = PLAYER_POS.x - f.x, dz = PLAYER_POS.z - f.z, l = 1 - Math.exp(-dt * 2.4); emp.look.x += (clamp(Math.atan2(dx, dz) * 0.8, -0.5, 0.5) - emp.look.x) * l; emp.look.y += (0.16 - emp.look.y) * l; emp.bowK += (emp.bow - emp.bowK) * (1 - Math.exp(-dt * (emp.bow ? 5.5 : 3))); emp.nodK += (emp.nod - emp.nodK) * (1 - Math.exp(-dt * 7)); emp.jolt = Math.max(0, emp.jolt - dt * 2.5); if (emp.snap > 0) emp.snap += dt;
+  const f = facePos(_fa), dx = quarry().p.x - f.x, dz = quarry().p.z - f.z, l = 1 - Math.exp(-dt * 2.4); emp.look.x += (clamp(Math.atan2(dx, dz) * 0.8, -0.5, 0.5) - emp.look.x) * l; emp.look.y += (0.16 - emp.look.y) * l; emp.bowK += (emp.bow - emp.bowK) * (1 - Math.exp(-dt * (emp.bow ? 5.5 : 3))); emp.nodK += (emp.nod - emp.nodK) * (1 - Math.exp(-dt * 7)); emp.jolt = Math.max(0, emp.jolt - dt * 2.5); if (emp.snap > 0) emp.snap += dt;
   for (const h of emp.hands) if (h.wall && fly.h < 3) { const w = h.wall, dx = PLAYER_POS.x - w.x, dz = PLAYER_POS.z - w.z, u = dx * w.cs - dz * w.sn, v = dx * w.sn + dz * w.cs, R = 3.1 * Math.sqrt(Math.max(0, 1 - Math.pow((v - 0.6) / 5.2, 2))); if (Math.abs(u) < R) { const s = Math.abs(PLAYER_POS.x + Math.sign(u || 1) * 3) > (walkFree ? 26 : MOVE_RANGE) ? -Math.sign(u || 1) : Math.sign(u || 1), by = Math.min(R - u * s, 15 * raw); move.x += s * by * w.cs; move.z -= s * by * w.sn; move.target = move.was = move.x; } }   // a hand that size is a wall: whoever is under it is pushed out at the side
   const reach = emp.hands.reduce((a, h) => Math.max(a, h.pos.z), -40); emp.lean = (emp.lean || 0) + (clamp((reach + 30) / 34, 0, 1) * 0.12 - (emp.lean || 0)) * (1 - Math.exp(-dt * 3)); moveHands(dt); poseEmperor(dt); updateWords(dt); if (foe.swarm > 0) { foe.swarm += dt; homing2.set(foe.swarm); if (foe.swarm > 6) foe.swarm = 0; }
 }

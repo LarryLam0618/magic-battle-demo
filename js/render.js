@@ -3,6 +3,10 @@ const renderer = new THREE.WebGLRenderer({ antialias: false });
 renderer.setPixelRatio(Math.min(devicePixelRatio, QUALITY === 'high' ? 1.5 : 1.15));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
+// The ink lines around a figure are the figure itself, a hair wider: a shadow drawn from them again would be the same shadow twice. By the time
+// the shadows are drawn the list for the picture has been made, so hiding the lines here takes nothing away from it.
+const inkLines = new Set(), castShadows = renderer.shadowMap.render;
+renderer.shadowMap.render = function (...a) { const L = []; for (const m of inkLines) if (m.visible) { m.visible = false; L.push(m); } try { castShadows.apply(this, a); } finally { for (const m of L) m.visible = true; } };
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.NoToneMapping;   // the post pass does its own hue-preserving tone curve (ACES bleaches bright spells to white)
 renderer.domElement.id = 'game';

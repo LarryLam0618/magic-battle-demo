@@ -83,7 +83,13 @@ function raiseWall(source) {
   d = clamp(d, 5, 24);
   const c = PLAYER_POS.clone().addScaledVector(flat, d); c.y = groundH(c.x, c.z);
   player.mp -= SKILLS[2].cost; skillCd.wall = SKILLS[2].cd;
-  const yaw = Math.atan2(flat.x, flat.z), q = new THREE.Quaternion().setFromAxisAngle(AXIS_Y, yaw);
+  const yaw = Math.atan2(flat.x, flat.z); stoneWall(c, yaw); if (coop.on) mail('wall', c.x, c.z, yaw);
+  addShake(0.5, c); charCast(1);
+  flashMsg = `🧱 石牆！（${source}）`; flashMsgUntil = performance.now() + 700;
+  return true;
+}
+function stoneWall(c, yaw) {
+  const q = new THREE.Quaternion().setFromAxisAngle(AXIS_Y, yaw);
   const W = 8, H = 3.6, T = 1.2;
   const body = physics.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(c.x, c.y - H / 2, c.z).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }));
   physics.createCollider(RAPIER.ColliderDesc.cuboid(W / 2, H / 2, T / 2).setFriction(0.8), body);
@@ -95,9 +101,7 @@ function raiseWall(source) {
   walls.push({ body, mesh, mat, c, H, W, T, yaw, q, t: 0, life: 7 });
   spawnRing(c.clone().setY(c.y + 0.1), AXIS_Y, 6, 0.4, 0xd8b080);
   impactEarth(c.clone().setY(c.y + 0.2), 1.2, true);
-  addShake(0.5, c); sfxRumble(); charCast(1);
-  flashMsg = `🧱 石牆！（${source}）`; flashMsgUntil = performance.now() + 700;
-  return true;
+  sfxRumble();
 }
 function updateWalls(dt) {
   for (let i = walls.length - 1; i >= 0; i--) {

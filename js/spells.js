@@ -47,13 +47,14 @@ function stepPhysics(dt) {
   let rem = Math.min(dt, 0.1);
   while (rem > 1e-4) { const h = Math.min(rem, 1 / 60); physics.timestep = h; physics.step(); rem -= h; }
   for (let i = physObjs.length - 1; i >= 0; i--) {
-    const o = physObjs[i]; o.life -= dt;
+    const o = physObjs[i]; o.life -= dt; turnOf(o);
     const p = o.body.translation(), q = o.body.rotation();
     o.mesh.position.set(p.x, p.y, p.z); o.mesh.quaternion.set(q.x, q.y, q.z, q.w);
     if (o.onUpdate && o.onUpdate(o, dt) === false) { removePhysObj(i); continue; }
     if (o.life < 0.6) o.mesh.scale.setScalar((o.s || 1) * Math.max(0.01, o.life / 0.6));
     if (o.life <= 0 || p.y < -20) removePhysObj(i);
   }
+  turnOf(null);
 }
 
 /* ======================= Elements & spell tiers ======================= */

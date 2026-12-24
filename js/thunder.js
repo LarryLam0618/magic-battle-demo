@@ -77,12 +77,13 @@ function updateZaps(dt) {
 }
 
 /* ---- the spell: a spear of lightning from the hand, that jumps on to whoever stands near ---- */
+function zapOut(start, end, dir) { spawnZap(start, end, 0.13, { arms: 9, twins: 2, hand: true }); zapCrown(start, 0.55, 6, 0.022, 0, dir); spawnSigil(start.clone(), dir.clone(), 0.42, 3, 0.1, { pal: PAL.thunder, open: 0.04, spin: 9 }); starFlash(start, 0.8, PAL.thunder, 0.1); }
 function castLightning(source) {
   if (!inGame() || player.dead || skillCd.thunder > 0) return false;
   if (player.mp < SKILLS[0].cost) { flashMsg = '💤 魔力不足！'; flashMsgUntil = performance.now() + 700; return false; }
   player.mp -= SKILLS[0].cost; skillCd.thunder = SKILLS[0].cd; wrote('雷');
-  const start = spellOrigin(), far = getAimPoint(), target = getAimHit() || preyAhead(start, tmpA.subVectors(far, start).normalize().clone(), 0.2, null, 60), end = target ? target.center(new THREE.Vector3()) : far, dir = new THREE.Vector3().subVectors(end, start).normalize(), pal = PAL.thunder;
-  spawnZap(start, end, 0.13, { arms: 9, twins: 2, hand: true }); zapCrown(start, 0.55, 6, 0.022, 0, dir); spawnSigil(start.clone(), dir.clone(), 0.42, 3, 0.1, { pal, open: 0.04, spin: 9 }); starFlash(start, 0.8, pal, 0.1);
+  const start = spellOrigin(), far = getAimPoint(), target = getAimHit() || preyAhead(start, tmpA.subVectors(far, start).normalize().clone(), 0.2, null, 60), end = target ? target.center(new THREE.Vector3()) : far, dir = new THREE.Vector3().subVectors(end, start).normalize();
+  zapOut(start, end, dir); if (coop.on) mail('zap', ...flat3(start), ...flat3(end));
   zapDark = BOLT.lead + 0.2;   // for a moment the day goes dark, and only the lightning lights it
   recoil = 1; punch(dir, -0.16, 0.25); charCast(0); if (actx) noise(0.05, 'highpass', 5200, 9000, 0.22, 1.5);
   delayed(BOLT.lead, () => strikeHome(start, end, dir, target));

@@ -215,7 +215,7 @@ body.cine :is(#cam, #hud, #topLine, #crosshair, #skills, #elemWrap, #viewHint, #
 /* ---- the map of the world: the scroll itself is drawn by js/map.js, these are the slips of paper laid on it ---- */
 #btnMapHud { position: fixed; right: 26px; top: 22px; padding: 8px 18px; border: 0; color: var(--paper); background: var(--ink2); font-size: 14px; font-weight: 600; cursor: pointer; clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
 #btnMapHud:hover { background: var(--gold); color: var(--ink); } #skipTut { top: 64px; }
-body.menu #btnMapHud, body.cine #btnMapHud { display: none; }
+body:is(.menu, .cine, .duo) #btnMapHud { display: none; }
 body:is(.mapon, .arriving) :is(#hud, #topLine, #crosshair, #elemWrap, #viewHint, #combo, #banner, #bossBar, #skipTut, #btnMapHud, .pop, .react) { display: none !important; }
 body.mapon #cam { width: 172px; z-index: 9; }
 #map { position: fixed; inset: 0; z-index: 8; display: none; } #map.on { display: block; }
@@ -252,3 +252,23 @@ body.mapon #cam { width: 172px; z-index: 9; }
 /* standing where a blow will land: the edge of the picture turns red */
 #peril { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity .12s; background: radial-gradient(ellipse 78% 78% at 50% 42%, transparent 64%, rgba(214, 24, 12, .6) 100%); }
 #peril.on { opacity: .5; } #peril.now { opacity: 1; }
+/* ---- two players: the room, the friend's strength, whom the boss is looking at ---- */
+#lobby { display: none; align-items: safe center; padding-left: clamp(24px, 7vw, 114px); background: linear-gradient(90deg, rgba(8,6,24,.88), rgba(8,6,24,.62) 34%, transparent 62%); }
+#lobby p { margin: 0 0 16px; font-size: 16px; line-height: 1.7; } #lobby .warn { margin: 16px 0 0; font-size: 13px; }
+#lbForm { margin: 24px 0 6px; } #lbForm label { display: block; margin-bottom: 8px; font-size: 16px; } #lbForm span { display: flex; gap: 6px; }
+#lbCode { width: 190px; padding: 10px 16px; border: 0; border-bottom: 3px solid rgba(244,241,255,.4); background: rgba(244,241,255,.1); color: var(--paper); font: 700 24px/1.2 var(--num); letter-spacing: .22em; text-transform: uppercase; } #lbCode::placeholder { color: rgba(244,241,255,.35); }
+#lbRoom { display: block; margin: 0 0 18px; font: 800 76px/1 var(--num); letter-spacing: .16em; color: #ffdf9a; user-select: all; }
+#lbSay { min-height: 1.7em; margin: 16px 0 4px !important; color: #ffdf9a; } #lbSay.err { color: #ff9a9a; }
+#lbWho { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 18px; padding: 0; list-style: none; }
+#lbWho li { display: grid; grid-template-columns: 74px 1fr; align-content: center; column-gap: 12px; height: 74px; background: rgba(244,241,255,.1); } #lbWho li i { grid-row: 1 / 3; height: 74px; background: #2a2540 47% 46% / 200%; } #lbWho [data-hero=him] i { background-image: url(../assets/ui/hero-him.webp); } #lbWho [data-hero=her] i { background-image: url(../assets/ui/hero-her.webp); }
+#lbWho b { align-self: end; font-size: 16px; } #lbWho small { font-size: 14px; opacity: .8; } #lbWho .ok small { color: #ffdf9a; opacity: 1; font-weight: 700; }
+#lbBoss { display: grid; gap: 6px; margin: 0 0 18px; } #lbBoss button { display: flex; align-items: baseline; gap: 14px; padding: 13px 18px; border: 0; color: var(--paper); background: rgba(244,241,255,.1); text-align: left; cursor: pointer; transition: background .15s; } #lbBoss b { font: 900 21px/1.2 var(--serif); white-space: nowrap; } #lbBoss span { font-size: 14px; opacity: .85; }
+#lbBoss button:hover:enabled { background: rgba(244,241,255,.2); } #lbBoss [aria-pressed=true] { background: rgba(244,241,255,.24); box-shadow: inset 4px 0 var(--gold); } #lbBoss button:disabled { cursor: default; opacity: 1; } #lbBoss button:disabled[aria-pressed=false] { opacity: .4; }
+#mateBar { position: fixed; top: 158px; left: 44px; display: none; align-items: center; gap: 12px; filter: drop-shadow(0 3px 8px rgba(8,6,24,.45)); } #mateBar.on { display: flex; }
+#mateBar canvas { width: 62px; height: 62px; margin: -8px -4px -8px -8px; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); background: linear-gradient(#2a3278, var(--ink)); } #mateBar > div { width: 178px; } #mateBar b { font: 700 14px/1 var(--serif); -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; } #mateBar .bar { height: 14px; margin: 4px 0; padding-left: 0; } #mateBar small { display: block; min-height: 1.2em; font: 700 14px/1.2 var(--serif); color: #ffd76a; -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; }
+#mateBar.down canvas { filter: grayscale(1); animation: mateCall 1s infinite; } @keyframes mateCall { 50% { opacity: .45; } }
+#mateTag { position: fixed; left: 0; top: 0; display: none; pointer-events: none; font: 700 15px/1 var(--serif); color: #dff5ff; -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; transition: opacity .2s; } #mateTag.on { display: block; } #mateTag::after { content: ''; display: block; width: 0; margin: 5px auto 0; border: 5px solid transparent; border-top-color: #9fe6ff; border-bottom: 0; } #mateTag.down { color: #ffd76a; font-size: 18px; } #mateTag.down::after { border-top-color: #ffd76a; }
+#mateTag.far::after { content: attr(data-way); width: auto; border: 0; text-align: center; font-size: 15px; }
+#eyeMark { display: none; margin: 9px auto 0; width: max-content; padding: 5px 16px; font: 700 15px/1.2 var(--serif); background: var(--ink2); color: #bfeaff; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); } .duo #eyeMark:not(:empty) { display: block; } #eyeMark.me { background: #b8271b; color: #fff4e2; animation: eyeOn .5s var(--out); } @keyframes eyeOn { from { scale: 1.35; } }
+body:is(.mapon, .arriving, .menu, .cine) :is(#mateBar, #mateTag) { display: none !important; }
+@media (max-width: 900px) { #mateBar { top: 134px; } #lbRoom { font-size: 54px; } }

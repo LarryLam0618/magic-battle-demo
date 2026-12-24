@@ -215,7 +215,7 @@ const player = { hp: 100, mp: 100, maxHp: 100, maxMp: 100, hurt: 0, dead: false 
 const stats = { kills: 0, casts: [0, 0, 0, 0], ults: 0, time: 0, marks: {} };
 let score = 0;
 function damageTarget(h, el, amount, dir, kb, at, quiet = false) {
-  if (!h.alive) return;
+  if (!h.alive || ghost) return;   // a friend's spell, seen here: what it does is worked out on their computer
   const weak = h.weak === el.id;
   const soak = h.soak ? h.soak(amount, el, dir) : 1, dmg = Math.round(amount * (weak ? 2 : 1) * soak); if (!soak || (h.def?.vast && !dmg)) return;   // nothing gets through
   h.hit(dmg, dir, kb * (weak ? 1.3 : 1), el);
@@ -239,16 +239,16 @@ function damageArea(el, center, radius, amount, kb, excludeSet) {
   }
 }
 function hurtPlayer(dmg, src, sure = false) {
-  if (player.dead || !inGame()) return;
+  if (player.dead || !inGame() || ghost) return;
   if (!sure && move.iframe > 0) { if (cineOn() || perfectDodge()) return; popup('閃避！', PLAYER_POS.clone().add(tmpV.set(0, 2.2, 0)), false); return; }
   if (!sure && wardBlocks()) { blockHit(src); return; }
   player.hp = Math.max(0, player.hp - dmg); player.hurt = 1;
   addShake(0.6, PLAYER_POS); sfxHurt(); charHit();
   const hud = $('hud'); hud.classList.remove('hit'); void hud.offsetWidth; hud.classList.add('hit');
   popup(`-${dmg}`, camera.position.clone().add(tmpV.set(0, -0.3, 0)).addScaledVector(camera.getWorldDirection(tmpV2), 2), false, 'hurt');
-  if (player.hp <= 0) { player.dead = true; charDie(); setTimeout(() => endGame(false), 1600); }
+  if (player.hp <= 0) { player.dead = true; charDie(); if (coop.on) goDown(); else setTimeout(() => endGame(false), 1600); }
 }
-function addShake(amount, at) { shake = Math.min(1, shake + amount * clamp(14 / Math.max(1, at.distanceTo(camera.position)), 0.3, 1)); }
+function addShake(amount, at) { shake = Math.min(1, shake + amount * (ghost ? 0.4 : 1) * clamp(14 / Math.max(1, at.distanceTo(camera.position)), 0.3, 1)); }
 function popup(text, worldPos, big = false, cls = '') {
   const v = worldPos.clone().project(camera); if (v.z > 1) return;
   const d = document.createElement('div'); d.className = 'pop' + (big ? ' big' : '') + (cls ? ' ' + cls : ''); d.textContent = plain(text); d.style.setProperty('--r', rand(-7, 7).toFixed(1) + 'deg');

@@ -222,7 +222,7 @@ function callHound(source) {
   if (skillCd.hound > 0) { flashMsg = `神犬休息緊，仲有 ${Math.ceil(skillCd.hound)} 秒`; flashMsgUntil = performance.now() + 900; return false; }
   if (player.mp < HOUND_SKILL.cost) { flashMsg = '💤 魔力不足！'; flashMsgUntil = performance.now() + 700; return false; }
   player.mp -= HOUND_SKILL.cost; skillCd.hound = HOUND_SKILL.cd; wrote('犬'); charge = overcharge = 0; const H = hound, R = houndRig(), aim = getAimPoint();
-  cine.f.copy(flatDir(PLAYER_POS, aim)); if (cine.f.lengthSq() < 0.5) cine.f.set(0, 0, -1); cine.r.set(-cine.f.z, 0, cine.f.x); cine.side = Math.random() < 0.5 ? -1 : 1; H.done.clear(); H.bites = 0; H.prey = houndPrey(true);
+  cine.f.copy(flatDir(PLAYER_POS, aim)); if (cine.f.lengthSq() < 0.5) cine.f.set(0, 0, -1); cine.r.set(-cine.f.z, 0, cine.f.x); cine.side = Math.random() < 0.5 ? -1 : 1; H.done.clear(); H.bites = 0; H.prey = houndPrey(true); if (coop.on) mail('dog', elem, ...flat3(H.prey ? H.prey.center(new THREE.Vector3()) : aim));
   Object.assign(H, { on: true, st: 'call', t: 0, life: 0, el: elem, side: cine.side, v: 0, yawV: 0, ph: 0, tick: 0, ghostT: 0, poseT: 1.35, yaw: Math.atan2(cine.f.x, cine.f.z) }); H.eyes[0].length = H.eyes[1].length = 0;
   onGround(H.from.copy(PLAYER_POS).addScaledVector(cine.f, -1.7).addScaledVector(cine.r, 1.25 * H.side)); onGround(H.to.copy(PLAYER_POS).addScaledVector(cine.f, 4.6).addScaledVector(cine.r, 1.7 * H.side)); H.p.copy(H.from); H.p.y -= 3; R.g.visible = false;
   const pal = PAL[ELEM_IDS[elem]]; houndU.uHot.value.copy(pal.hot); houndU.uCore.value.copy(pal.core); houndU.uBody.value.copy(pal.body); houndU.uGone.value = 0; houndU.uForm.value = 0; R.rib.forEach((q) => q.mesh.material.uniforms.uColor.value.copy(pal.hot));

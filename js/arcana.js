@@ -70,10 +70,10 @@ function gale(aimPt) {
 const delays = [];
 const delayed = (t, fn) => delays.push({ t, fn });
 function updateMissiles(dt, t) {
-  for (let i = delays.length - 1; i >= 0; i--) { delays[i].t -= dt; if (delays[i].t <= 0) { const d = delays[i]; delays.splice(i, 1); d.fn(); } }
-  for (let i = acts.length - 1; i >= 0; i--) if (!acts[i](dt)) acts.splice(i, 1);
+  for (let i = delays.length - 1; i >= 0; i--) { delays[i].t -= dt; if (delays[i].t <= 0) { const d = delays[i]; delays.splice(i, 1); turnOf(d); d.fn(); } }
+  for (let i = acts.length - 1; i >= 0; i--) { turnOf(acts[i]); if (!acts[i](dt)) acts.splice(i, 1); }
   for (let i = missiles.length - 1; i >= 0; i--) {
-    const m = missiles[i];
+    const m = missiles[i]; turnOf(m);
     if (m.dead) { m.dead += dt; m.rib.update(m.hist, m.dir, t, 0.22, m.size); if (m.dead > 0.26) { m.rib.dispose(); missiles.splice(i, 1); } continue; }
     if (dt <= 0) continue;
     m.t += dt; if (m.target && m.target.alive) m.target.center(m.to);
@@ -90,6 +90,7 @@ function updateMissiles(dt, t) {
       scene.remove(m.vis.group); m.vis.dispose(); m.dead = 0.001;
     }
   }
+  turnOf(null);
 }
 function clearArcana() { for (const m of missiles) { scene.remove(m.vis.group); m.vis.dispose(); m.rib.dispose(); } missiles.length = 0; for (const u of ults) u.end?.(); ults.length = 0; delays.length = 0; acts.length = 0; cine.t = -1; cine.play = cine.shot = null; cine.back = 0; clearSmoke(); clearStone(); clearBlade(); clearHound(); }
 
