@@ -4,7 +4,7 @@
 //  2. face and hair are lit as one clean ball, so no lumps show up around the nose and cheeks
 //  3. eyes, face and clothes are repainted in flat tones; the fringe throws a real, sharp shadow on the forehead
 //  4. coloured outlines (also on the hair) and a crisp ring of light on the hair
-const ANI = { sun: { value: new THREE.Vector3(0.4, 0.6, -0.7) }, head: { value: new THREE.Vector3() }, key: { value: new THREE.Color(1, 1, 1) }, rim: { value: new THREE.Color(0.5, 0.6, 1) }, fringe: { value: null }, spec: { value: new THREE.Color(1, 1, 1) }, glow: { value: new THREE.Color(0, 0, 0) }, glyph: { value: new THREE.Color(0, 0, 0) }, dip: { value: 0 }, dipC: { value: new THREE.Color(0) }, dipLow: { value: 9 }, time: { value: 0 } };
+const ANI = { sun: { value: new THREE.Vector3(0.4, 0.6, -0.7) }, head: { value: new THREE.Vector3() }, key: { value: new THREE.Color(1, 1, 1) }, rim: { value: new THREE.Color(0.5, 0.6, 1) }, fringe: { value: null }, spec: { value: new THREE.Color(1, 1, 1) }, glow: { value: new THREE.Color(0, 0, 0) }, glyph: { value: new THREE.Color(0, 0, 0) }, dip: { value: 0 }, dipC: { value: new THREE.Color(0) }, dipLow: { value: 9 }, time: { value: 0 }, gone: { value: 0 } };
 const INK = { hair: 0x2c2450, skin: 0x7a2f2e, cloth: 0x15122e };
 const HERO_GLOVE = 0x1a1723;
 const mk2d = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d', { willReadFrequently: true })]; };
@@ -113,6 +113,9 @@ function bakeFringe(vrm, headY) {
 /* ---- 4. the drawing shader, slipped into MToon: replaces its lighting, keeps its skinning, fog and spell lights ---- */
 const ANI_HEAD = `uniform vec3 uSunW, uHeadW, uKeyC, uRimC, uSpecC, uGlowC, uTone, uGlyphC; uniform float uTimeA, uDip, uDipLow; uniform vec3 uDipC; uniform sampler2D uFringe; varying float vGlove; varying vec3 vArm; vec3 aniPoint = vec3(0.0);
 float aniH(float n){ return fract(sin(n * 12.9898) * 43758.5453); }\n`;
+// 瞬移: the hero runs out of the picture as wet ink and is drawn again: first a silhouette with holes in it, then the colours (0 there, 1 gone)
+const GONE_GLSL = `uniform float uGoneA; float goneN(vec3 p){ p *= 13.0; return 0.5 + 0.25 * sin(p.x + 1.7 * sin(p.y * 0.55 + p.z * 0.8)) + 0.25 * sin(p.y * 0.42 - p.x * 0.6 + 2.1 * sin(p.x * 0.7 + p.z * 0.5)); }
+  bool goneHole(vec3 p){ return uGoneA > 0.0 && goneN(p) < (uGoneA - 0.40) * 1.72; } vec3 goneInk(vec3 c, vec3 p){ return uGoneA > 0.0 ? mix(c, vec3(0.012, 0.010, 0.022), smoothstep(0.0, 0.18, uGoneA * 1.5 - goneN(p) * 0.55)) : c; }\n`;
 const ANI_BODY = (role) => `
   { vec3 aV = normalize(vViewPosition), aU = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz), aL = normalize((viewMatrix * vec4(uSunW, 0.0)).xyz), aN = normal; float aBias = 0.0, aLit, aGlyph = 0.0;
     vec3 aBase = diffuseColor.rgb, aSh = aBase * uTone;
@@ -134,10 +137,10 @@ const ANI_BODY = (role) => `
     col = aC + min(aniPoint, vec3(1.2)) * ${role === 'eye' ? '0.12' : '(0.05 + 0.42 * aBase)'} + uGlowC * pow(aF, 2.0) * ${role === 'eye' ? '0.0' : '0.5'} + uGlyphC * aGlyph; }
 `;
 function animeMaterial(m, role, tone) {
-  m.uniforms.uSunW = ANI.sun; m.uniforms.uHeadW = ANI.head; m.uniforms.uKeyC = ANI.key; m.uniforms.uRimC = ANI.rim; m.uniforms.uFringe = ANI.fringe; m.uniforms.uSpecC = ANI.spec; m.uniforms.uGlowC = ANI.glow; m.uniforms.uTimeA = ANI.time; m.uniforms.uGlyphC = ANI.glyph; m.uniforms.uDip = ANI.dip; m.uniforms.uDipC = ANI.dipC; m.uniforms.uDipLow = ANI.dipLow; m.uniforms.uTone = { value: new THREE.Color().setRGB(...tone) };
+  m.uniforms.uSunW = ANI.sun; m.uniforms.uHeadW = ANI.head; m.uniforms.uKeyC = ANI.key; m.uniforms.uRimC = ANI.rim; m.uniforms.uFringe = ANI.fringe; m.uniforms.uSpecC = ANI.spec; m.uniforms.uGlowC = ANI.glow; m.uniforms.uTimeA = ANI.time; m.uniforms.uGlyphC = ANI.glyph; m.uniforms.uDip = ANI.dip; m.uniforms.uDipC = ANI.dipC; m.uniforms.uDipLow = ANI.dipLow; m.uniforms.uTone = { value: new THREE.Color().setRGB(...tone) }; m.uniforms.uGoneA = ANI.gone;
   if (m.userData.ani) return; m.userData.ani = role;
   m.vertexShader = m.vertexShader.replace('void main() {', 'attribute float aGlove; attribute vec3 aArm; varying float vGlove; varying vec3 vArm;\nvoid main() {\n  vGlove = aGlove; vArm = aArm;');
-  m.fragmentShader = m.fragmentShader.replace('void main() {', ANI_HEAD + 'void main() {').replace('  #if ( NUM_SPOT_LIGHTS > 0 ) && defined( RE_Direct )', '  aniPoint = reflectedLight.directDiffuse;\n  #if ( NUM_SPOT_LIGHTS > 0 ) && defined( RE_Direct )').replace('  // -- MToon: Emission', ANI_BODY(role) + '  // -- MToon: Emission');
+  m.fragmentShader = m.fragmentShader.replace('void main() {', ANI_HEAD + GONE_GLSL + `void main() { if (${role === 'eye' ? 'uGoneA > 0.12' : 'goneHole(vViewPosition)'}) discard;`).replace('  #if ( NUM_SPOT_LIGHTS > 0 ) && defined( RE_Direct )', '  aniPoint = reflectedLight.directDiffuse;\n  #if ( NUM_SPOT_LIGHTS > 0 ) && defined( RE_Direct )').replace('  // -- MToon: Emission', ANI_BODY(role) + '  // -- MToon: Emission').replace('gl_FragColor = vec4( col, diffuseColor.a );', 'gl_FragColor = vec4( goneInk(col, vViewPosition), diffuseColor.a );');
   m.normalMap = null; if ('matcapTexture' in m) m.matcapTexture = null; m.needsUpdate = true;
 }
 // the same two-tone light for the hero's cloth, leather and gold (plain meshes, no skinning)
@@ -149,10 +152,10 @@ function aniToon(color, o = {}) {
  void main(){ vU = uv; vN = normalMatrix * normal; vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); vV = -mvPosition.xyz; gl_Position = projectionMatrix * mvPosition; 
 #include <fog_vertex>
  }`,
-    fragmentShader: `uniform vec3 uCol, uTone, uEm, uSunW, uKeyC, uRimC, uGlowC; uniform sampler2D uMap, uEmMap; varying vec3 vN, vV; varying vec2 vU; 
+    fragmentShader: `${GONE_GLSL} uniform vec3 uCol, uTone, uEm, uSunW, uKeyC, uRimC, uGlowC; uniform sampler2D uMap, uEmMap; varying vec3 vN, vV; varying vec2 vU; 
 #include <fog_pars_fragment>
 
-      void main(){ vec3 b = uCol;
+      void main(){ if (goneHole(vV)) discard; vec3 b = uCol;
       #ifdef A_MAP
         vec4 t = texture2D(uMap, vU); if (t.a < 0.5) discard;
       #ifdef A_DYE
@@ -172,10 +175,10 @@ function aniToon(color, o = {}) {
       #ifdef A_EM
         c += uEm * texture2D(uEmMap, vU).rgb;
       #endif
-        gl_FragColor = vec4(c, 1.0); 
+        gl_FragColor = vec4(goneInk(c, vV), 1.0); 
 #include <fog_fragment>
  }` });
-  Object.assign(m.uniforms, { uSunW: ANI.sun, uKeyC: ANI.key, uRimC: ANI.rim, uGlowC: ANI.glow }); return m;
+  Object.assign(m.uniforms, { uSunW: ANI.sun, uKeyC: ANI.key, uRimC: ANI.rim, uGlowC: ANI.glow, uGoneA: o.still ? { value: 0 } : ANI.gone }); return m;
 }
 const TONE = { skin: [0.93, 0.62, 0.62], face: [0.95, 0.68, 0.68], hair: [0.56, 0.58, 0.84], cloth: [0.52, 0.5, 0.74], eye: [1, 1, 1] };
 const roleOf = (n) => (/_HAIR/i.test(n) ? 'hair' : /Face_00_SKIN/i.test(n) ? 'face' : /_SKIN/i.test(n) ? 'skin' : /_EYE|_FACE/i.test(n) ? 'eye' : 'cloth');
@@ -205,7 +208,7 @@ function animeStyle(vrm, cast) {
       let ol = olOf.get(m0); if (!ol) { ol = m0.clone(); ol.name = m0.name + ' (Outline)'; ol.isOutline = true; ol.outlineWidthMode = ref.outlineWidthMode; ol.outlineWidthFactor = ref.outlineWidthFactor * 0.8; ol.side = THREE.BackSide; olOf.set(m0, ol); }
       const g = o.geometry; g.clearGroups(); g.addGroup(0, Infinity, 0); g.addGroup(0, Infinity, 1); o.material = [m0, ol]; }
     for (const m of [].concat(o.material)) { if (!m.isMToonMaterial || seen.has(m)) continue; seen.add(m);
-      if (m.isOutline) { inkLines.add(m); m.addEventListener('dispose', () => inkLines.delete(m)); m.outlineColorFactor?.setHex(INK[role] ?? INK[role === 'face' ? 'skin' : 'cloth']); m.outlineLightingMixFactor = 0; m.outlineWidthFactor *= role === 'face' ? 1.1 : 1.35; }
+      if (m.isOutline) { m.uniforms.uGoneA = ANI.gone; if (!m.userData.ani) { m.userData.ani = 'line'; m.fragmentShader = m.fragmentShader.replace('void main() {', GONE_GLSL + 'void main() { if (goneHole(vViewPosition)) discard;').replace('gl_FragColor = vec4( col, diffuseColor.a );', 'gl_FragColor = vec4( goneInk(col, vViewPosition), diffuseColor.a );'); m.needsUpdate = true; } inkLines.add(m); m.addEventListener('dispose', () => inkLines.delete(m)); m.outlineColorFactor?.setHex(INK[role] ?? INK[role === 'face' ? 'skin' : 'cloth']); m.outlineLightingMixFactor = 0; m.outlineWidthFactor *= role === 'face' ? 1.1 : 1.35; }
       else { animeMaterial(m, role, TONE[role]); if (role === 'eye' && cast && /Eyeline|Eyelash/i.test(m.name)) m.color.setHex(0x2b1836); if (/Brow/i.test(m.name)) m.color.setHex(cast ? cast.brow : 0x6a628e); } } });
   if (!cast) return;
   for (const m of seen) { const n = m.name || ''; if (/Accessory/i.test(n) || (her && /Bottoms/i.test(n))) m.visible = false; if (m.isOutline || !m.map) continue;   // repaint (her skirt is real cloth: outfit.js)

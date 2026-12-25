@@ -7,7 +7,7 @@
 // It pays for its spells with ink, as you do. When the ink runs out it has to wait, and that is the time to strike. What it writes in the air
 // before a spell can be cut through with the ink blade. Its weak side is always the element you use least.
 // All of this is counting and remembering; nothing is guessed by a machine, so it costs next to nothing.
-const PAGE = [6, 8, 10], TIMES_KNOWN = 3, RIVAL_AT = [1, 0.66, 0.33], RIVAL_PACE = [1, 0.88, 0.78], NAME_OF = { water: '水', fire: '火', earth: '土', wind: '風', frost: '冰', blade: '斬', hound: '犬' }, FOUR = ['水', '火', '土', '風'];
+const PAGE = [6, 8, 10], TIMES_KNOWN = 3, RIVAL_AT = [1, 0.66, 0.33], RIVAL_PACE = [1, 0.88, 0.78], NAME_OF = { water: '水', fire: '火', earth: '土', wind: '風', frost: '冰', blade: '斬', hound: '犬', void: '空' }, FOUR = ['水', '火', '土', '風'];
 const rival = { on: false, alive: false, hp: 1, maxHp: 1, mp: 100, stage: 0, weak: null, strong: null, radius: 0.95, stun: 0, chill: 0, mark: null, dt: 0, t: 0, run: [], marks: [], shots: [], signs: [], log: [], known: new Set(), tally: {}, sides: [], near: 12, guard: 0, iframe: 0, down: 0, stagT: 0, stagCd: 0, poise: 0, brace: null, braceCd: 0, dodgeCd: 0, strafe: 1, strafeT: 0, still: 0, vx: 0, vz: 0, face: 0, copy: false, met: false, last: 0, told: new Set(), just: '', cd: {}, reply: 0, noteT: 0, weakT: 0, peril: 0, hand: 0, slowT: 0, pushX: 0, pushZ: 0, gone: 0, big: 0, zoom: 0, casts: [], woke: false, placedT: 0,
   def: { name: '硯中人', hp: 6400, score: 2500, boss: true, vast: true, height: 1.9 }, center: (o) => o.copy(twin.spot).setY(twin.spot.y + 1.15), at: new THREE.Vector3(),
   soak: (n, el) => rivalSoak(n, el), hit(dmg, dir, kb, el) { hurtRival(el ? dmg : dmg * 0.6, dir, kb); }, numb() { rival.chill = 0; if (rival.guard <= 0) { rival.slowT = 2.4; popup('凍住佢對腳！', rival.center(new THREE.Vector3()).setY(3), false, 'weak'); } } };
@@ -71,7 +71,7 @@ function standsStill() { rival.hp = 1; leaveOff(); rival.run = [awaitsYou()]; }
 // sure: it cannot be too soon after the last one
 function stagger(s, sure = false) { const R = rival; if (sure) R.stagCd = 0; if (R.stagCd > 0 || R.guard > 0 || R.last || R.copy || R.down > 0) return; if (coop.guest) { mail('push', s, sure); return; } const firm = R.poise + R.stage * 0.6; s /= 1 + 0.4 * firm; R.stagCd = 2.6 + s + firm * 1.6; R.poise = Math.min(4, R.poise + 1); cue('stag', s); reel(s); }
 function reel(s) { const R = rival; leaveOff(); R.stagT = s; R.run = [(function* () { sfxGasp(); const x = twin.spot.x - quarry().p.x, z = twin.spot.z - quarry().p.z, d = Math.hypot(x, z) || 1; R.pushX += x / d * 5; R.pushZ += z / d * 5; twin.pitch = 0.5; yield* wait3(s); twin.pitch = 0; yield* mind(); })()]; }
-function leaveOff() { const R = rival; for (const m of R.marks) m.end(); R.marks.length = 0; for (const s of R.signs) if (s.alive) s.fade(); for (const a of R.shots) if (a.wait) a.end(); R.still = 0; R.hand = 0; lentNums.overcharge = 0; R.big = 0; endBrace(); shade.stop(); if (twin.y < 0 && R.guard < 1e8) twin.y = 0; }
+function leaveOff() { const R = rival; for (const m of R.marks) m.end(); R.marks.length = 0; for (const s of R.signs) if (s.alive) s.fade(); for (const a of R.shots) if (a.wait) a.end(); R.still = 0; R.hand = 0; lentNums.overcharge = 0; R.big = 0; endBrace(); shade.stop(); breakHollow(ringed); if (twin.y < 0 && R.guard < 1e8) twin.y = 0; }
 
 /* ---- it stands ready for the spell you are gathering ---- */
 const braceSigil = { s: null, el: 0 };
@@ -149,7 +149,7 @@ function* writes3(ch, T, size = 1.05) {
 const ground3 = (kind, x, z, w, l, yaw = 0) => mark(kind, x, z, w, l, { yaw, list: rival.marks });
 
 /* ---- its spells: yours, in ink ---- */
-const COST3 = { 墨: 5, 水: 15, 火: 19, 土: 17, 風: 15, 雷: 18, 天: 28, 斬: 20, 犬: 26, 冰: 12, 沉: 14, 我: 42 }, _r1 = new THREE.Vector3(), _r2 = new THREE.Vector3();
+const COST3 = { 墨: 5, 水: 15, 火: 19, 土: 17, 風: 15, 雷: 18, 天: 28, 斬: 20, 犬: 26, 冰: 12, 沉: 14, 空: 26, 我: 42 }, _r1 = new THREE.Vector3(), _r2 = new THREE.Vector3();
 const DEED3 = {
   *墨() { const T = 0.42 * quick3(); yield* span(T, (k) => { lentNums.charge = k; }); lentNums.charge = 0; for (let i = 0; i < 3; i++) { shoot(ahead3(0.30, _r1, i === 2 ? 2.2 : 0), 21, { r: 0.24, dmg: 7 }); yield* wait3(0.15); } },
   *水() { if (!(yield* writes3('水', 0.8 * quick3()))) return; const n = 3 + rival.stage, h = habit(); if (h) sayOnce('side', '佢睇穿咗你鍾意向邊邊閃：試下閃第二邊', 2800); for (let i = 0; i < n; i++) { shoot(ahead3(0.36, _r1, i > 0 && h ? 3.2 : 0), 28 + rival.stage * 2, { r: 0.32, dmg: 8 }); yield* wait3(0.19); } },
@@ -170,6 +170,11 @@ const DEED3 = {
     yield* span(T, (k) => { if (k < 0.62) { ahead3(0.22, at, 1.5); m.at(at.x, at.z); } m.u.uT.value = k; m.u.uLock.value = k > 0.62 ? 1 : 0; if (Math.random() < R.dt * 9) seaRing(at.x + rand(-1, 1), at.z + rand(-1, 1), 0.4); });
     m.end(); R.placedT = 0.6; { const y = quarry().yaw, F = place.now.field, X = at.x + Math.cos(y) * 1.4 - Math.sin(y) * 0.9, Z = at.z - Math.sin(y) * 1.4 - Math.cos(y) * 0.9, l = Math.hypot(X - F.x, Z - F.z), k = Math.min(1, (F.r - 0.5) / Math.max(l, 0.1)); placeTwin(F.x + (X - F.x) * k, F.z + (Z - F.z) * k, R.face); } showSelf(true); R.guard = 0; sfxInk(1.4); sfxSlash(1); inkBurst(at.clone().setY(0.2), 1.8); shockFront(at, 9, 0.5); addShake(0.4, at); tSlash.poseT = 0.5; tSlash.px = 1; tSlash.py = 0.4; slashMarks(at.clone().setY(1.2), 2.4, RIP, 3); if (Math.hypot(PLAYER_POS.x - at.x, PLAYER_POS.z - at.z) < 2.9 && fly.h < 2.6) hurtPlayer(16, null);
     yield* span(0.16, (k) => { twin.y = -2.0 * (1 - k); }); twin.y = 0; yield* wait3(0.75); R.still = Math.max(0, R.still - 1);
+  },
+  *空() {   // what nobody painted, with a red ring about it. It draws you in, then the ink comes back
+    if (!(yield* writes3('空', 0.9 * quick3()))) return; const V = ringed, W = 5.2 + 0.4 * rival.stage, at = ahead3(0.45, _r1).clone(), m = ground3('ring', at.x, at.z, W, W); at.y = groundH(at.x, at.z) + 1.2; V.p.copy(twin.spot).setY(twin.spot.y + 2.7); openHollow(V, at, { R: W, red: 1 }); sayOnce('hollow', '紅圈會扯你入去：瞬移、閃避，或者自己都用留白', 2800);
+    rival.run.push((function* () { for (let t = 0; hollowBusy(V) && m.on; t += rival.dt) { m.u.uT.value = Math.min(1, t / 2.5); m.u.uLock.value = V.st === 'still' || V.st === 'snap' ? 1 : 0; if (Math.random() < rival.dt * 8) { const a = rand(0, 6.28), r = rand(1, W); seaRing(at.x + Math.cos(a) * r, at.z + Math.sin(a) * r, 0.4); } yield; } m.end(); })());
+    yield* span(0.6, () => { Object.assign(tGather, { t: 0.2, go: 0 }); }); Object.assign(tGather, { t: 0.6, go: 1 }); lentNums.recoil = 1; yield* wait3(2.0 * quick3());
   },
   *我() {   // the great one: its own name. Cut it, or get out of the ring
     const R = rival, T = R.stage > 1 ? 4.3 : 5.0, m = ground3('ring', twin.spot.x, twin.spot.z, 12.5, 12.5); R.big = 1; banner('佢寫緊「我」', '用墨刃斬爛個字，或者跑出個圈', 2600); sfxGong(0.8); sea.warm = 1; let live = true; R.run.push((function* () { for (let t = 0; t < T && live && m.on; t += R.dt) { m.u.uT.value = t / T; m.u.uLock.value = t / T > 0.8 ? 1 : 0; if (Math.random() < R.dt * 5) { addShake(0.05, PLAYER_POS); seaRing(twin.spot.x + rand(-9, 9), twin.spot.z + rand(-9, 9), 0.5); } yield; } sea.warm = 0; })());
@@ -231,10 +236,10 @@ const shade = { on: false, rig: null, hp: 0, p: new THREE.Vector3(), yaw: 0, ali
 /* ---- how it thinks: one thing after another, out of what it has learned ---- */
 function choose() {
   const R = rival, Q = quarry(), d = Math.hypot(Q.p.x - twin.spot.x, Q.p.z - twin.spot.z), up = Q.h > 1.8, W = { 墨: R.known.size > 3 ? 0.5 : 1.3 }, own = (c, w) => { if (R.known.has(c)) W[c] = w; }; let fav = '', n = 0; for (const c in R.tally) if (R.tally[c] > n) { n = R.tally[c]; fav = c; }
-  own('水', 1); own('火', up ? 0.3 : 1.1); own('土', up ? 0.2 : 1); own('風', d < 9 ? 1.4 : 0.9); own('雷', up ? 2 : d > 11 ? 1.5 : 0.9); own('天', up ? 2.2 : d > 11 ? 1.4 : 0.8); own('斬', 1.4); own('犬', up ? 0.4 : 1.1); own('冰', d < 7 ? 3 : 0); if (R.stage > 0) { W.沉 = up ? 0 : d > 13 ? 2 : 1; if (!(R.cd.我 > 0)) W.我 = 1.6; } if (fav && W[fav]) W[fav] *= 1.5;
+  own('水', 1); own('火', up ? 0.3 : 1.1); own('土', up ? 0.2 : 1); own('風', d < 9 ? 1.4 : 0.9); own('雷', up ? 2 : d > 11 ? 1.5 : 0.9); own('天', up ? 2.2 : d > 11 ? 1.4 : 0.8); own('斬', 1.4); own('犬', up ? 0.4 : 1.1); own('冰', d < 7 ? 3 : 0); own('空', hollows.some(hollowBusy) ? 0 : 1.5); if (R.stage > 0) { W.沉 = up ? 0 : d > 13 ? 2 : 1; if (!(R.cd.我 > 0)) W.我 = 1.6; } if (fav && W[fav]) W[fav] *= 1.5;
   let sum = 0; for (const c in W) { if (c === R.just || COST3[c] > R.mp || R.cd[c] > 0) W[c] = 0; sum += W[c]; } let x = Math.random() * sum; for (const c in W) if ((x -= W[c]) < 0) return c; return '墨';
 }
-function* act(c) { const R = rival; cue('act', c); R.just = c; R.mp = Math.max(0, R.mp - COST3[c]); R.cd[c] = { 我: R.stage > 1 ? 24 : 32, 天: 12, 犬: 13, 沉: 9, 斬: 6, 冰: 6 }[c] || 3; yield* DEED3[c](); }
+function* act(c) { const R = rival; cue('act', c); R.just = c; R.mp = Math.max(0, R.mp - COST3[c]); R.cd[c] = { 我: R.stage > 1 ? 24 : 32, 天: 12, 犬: 13, 空: 16, 沉: 9, 斬: 6, 冰: 6 }[c] || 3; yield* DEED3[c](); }
 function* mind() {
   if (coop.guest) return;   // the one who opened the room does its thinking; here it only acts
   const R = rival; yield* wait3(0.6); for (;;) { turnEye(); if (R.mp < 16) { yield* dry(); continue; } yield* act(choose()); if (R.stage > 1 && R.mp > 40 && Math.random() < 0.45) { yield* wait3(0.15); yield* act(choose()); } yield* wait3([1.25, 0.85, 0.6][R.stage] * rand(0.8, 1.25)); }
@@ -285,7 +290,7 @@ function showSelf(on) { showTwin(on && !!twin.rig); stand.visible = on && !twin.
 // for a hero without joints (the plain stand-in figure) the reflection is a plain figure too
 const stand = (() => { const g = new THREE.Group(), m = twinMat(), a = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.45, 14), m), b = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 12), m); for (const o of [a, b]) o.geometry.setAttribute('aK', new THREE.Float32BufferAttribute(new Float32Array(o.geometry.attributes.position.count * 2).fill(0.2).map((v, i) => (i % 2 ? 0 : v)), 2)); a.position.y = 0.73; b.position.y = 1.62; g.add(a, b); g.visible = false; scene.add(g); return g; })();
 function faceSelf() {
-  buildTwin(); shade.make(); for (const c of ['水', '火', '土', '風', '雷', '天', '斬', '犬', '冰', '我']) renderer.initTexture(signOf(c)); const R = rival, full = R.def.hp * (coop.on ? DUO_HP.self : 1); Object.assign(R, { on: true, alive: true, hp: full, maxHp: full, casts: [], woke: false, placedT: 0, mp: 100, stage: 0, weak: null, strong: null, log: [], tally: {}, sides: [], known: new Set(), guard: 1e9, iframe: 0, down: 0, stagT: 0, stagCd: 0, poise: 0, brace: null, braceCd: 0, dodgeCd: 0, still: 0, copy: false, last: 0, just: '', cd: { 我: 14 }, reply: 0, gone: 0, slowT: 0, pushX: 0, pushZ: 0, label: '', big: 0, t: 0 }); if (!R.met) R.told.clear();
+  buildTwin(); shade.make(); for (const c of ['水', '火', '土', '風', '雷', '天', '斬', '犬', '冰', '空', '我']) renderer.initTexture(signOf(c)); const R = rival, full = R.def.hp * (coop.on ? DUO_HP.self : 1); Object.assign(R, { on: true, alive: true, hp: full, maxHp: full, casts: [], woke: false, placedT: 0, mp: 100, stage: 0, weak: null, strong: null, log: [], tally: {}, sides: [], known: new Set(), guard: 1e9, iframe: 0, down: 0, stagT: 0, stagCd: 0, poise: 0, brace: null, braceCd: 0, dodgeCd: 0, still: 0, copy: false, last: 0, just: '', cd: { 我: 14 }, reply: 0, gone: 0, slowT: 0, pushX: 0, pushZ: 0, label: '', big: 0, t: 0 }); if (!R.met) R.told.clear();
   Object.assign(sea, { turn: 0, warm: 0, ringTo: 0.86, ring: Math.min(sea.ring, 0.86) }); twinU.uGone.value = 0; twinU.uFlash.value = 0; hittables.push(R); const brief = coop.on ? coop.brief : R.met; R.met = true; if (brief && R.memory) { for (const c of R.memory) R.known.add(c); }   // the second time it still knows what you showed it
   R.run = [comes(brief)]; tellPage();
 }

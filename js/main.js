@@ -68,7 +68,7 @@ function updateProjectiles(dt, t, now) {
       const steps = Math.max(1, Math.ceil(p.speed * dt / 0.12)), sdt = dt / steps;
       let done = false;
       for (let st = 0; st < steps && !done; st++) {
-        p.pos.addScaledVector(p.vel, sdt); p.travelled += p.speed * sdt;
+        const x0 = p.pos.x, z0 = p.pos.z; p.pos.addScaledVector(p.vel, sdt); p.travelled += p.speed * sdt; boltThrough(p, x0, z0);
         const gh = groundH(p.pos.x, p.pos.z);
         if (p.pos.y < gh + p.r * 0.6) {
           p.pos.y = gh + p.r * 0.6;
@@ -225,7 +225,7 @@ function frame() {
 
   // ---- timing: hit-stop, then, for a boss's fall alone, a moment drawn "on threes" (after every spell it only looked like stutter) ----
   slowmo.t = Math.max(0, slowmo.t - rawDt);
-  let dt = rawDt * (cine.t >= 0 ? 0.05 : slowmo.t > 0 ? 0.3 : 1) * (1 - 0.84 * slash.slow);   // the world all but stops for an ultimate's cut-in, and slows after a perfect dodge
+  let dt = rawDt * (cine.t >= 0 ? 0.05 : slowmo.t > 0 ? 0.3 : 1) * (1 - 0.84 * slash.slow) * hollowTime();   // the world all but stops for an ultimate's cut-in, and slows after a perfect dodge
   if (coop.on) { dt = rawDt; hitStop = stepTimer = 0; }   // two computers, one clock: nothing slows down
   else if (hitStop > 0) { hitStop -= rawDt; dt = 0; }
   else if (stepTimer > 0) { stepTimer -= rawDt; stepAccum += dt; if (stepAccum >= 1 / 12) { dt = stepAccum; stepAccum = 0; } else dt = 0; }
@@ -256,7 +256,7 @@ function frame() {
   // ---- aim ----
   const dz = (v, d) => Math.sign(v) * Math.max(Math.abs(v) - d, 0);
   if (hand.present) {
-    if (hand.gesture !== 'fist' && hand.gesture !== 'sword') { aim.ty = -dz(hand.x - AIM_CENTER_X, 0.04) * 1.9; aim.tp = hand.gesture === 'lift' ? -0.04 : clamp(-dz(hand.y - 0.5, 0.04) * 1.0 - 0.04, -0.35, 0.4); }
+    if (hand.gesture !== 'fist' && hand.gesture !== 'sword' && !pinchHand.both) { aim.ty = -dz(hand.x - AIM_CENTER_X, 0.04) * 1.9; aim.tp = hand.gesture === 'lift' ? -0.04 : clamp(-dz(hand.y - 0.5, 0.04) * 1.0 - 0.04, -0.35, 0.4); }
   } else if (mouseAim && inGame() && !slash.q && !(track.on && now - hand.lostAt < 1500)) {
     aim.ty = -(mouseAim.x - 0.5) * 2.0; aim.tp = clamp(-(mouseAim.y - 0.5) * 0.9 - 0.04, -0.35, 0.4);
   }
@@ -265,11 +265,11 @@ function frame() {
   swingView(rawDt); aim.yaw += (aim.base + aim.ty - aim.yaw) * k; aim.pitch += (aim.tp + fly.look + foe.tilt - aim.pitch) * k;
   camera.rotation.set(aim.pitch + camTilt, aim.yaw, 0);
   shake *= Math.exp(-rawDt * 6);
-  updateMovement(rawDt);
+  updateHop(rawDt); updateMovement(rawDt); updateGates(rawDt);
   if (duo.lie) layDown(charModel, 0); updateCharacter(rawDt, 1 - visOpen, windK); if (duo.lie) { layDown(charModel, duo.lie); charModel.updateMatrixWorld(true); }   // the pose is worked out standing
   camera.position.copy(camBase).add(tmpV2.set((Math.random() - 0.5) * shake * 0.14, (Math.random() - 0.5) * shake * 0.14, 0));
   fovKick *= Math.exp(-rawDt * 8);
-  camera.position.add(FX.kick); camera.rotation.z = FX.roll;
+  camera.position.add(FX.kick); camera.rotation.z = FX.roll; glideCamera();
   if (duo.lie > 0.01) { const e = smooth01(duo.lie); camera.position.y += 1.5 * e; camera.position.x += Math.sin(aim.yaw) * 1.7 * e; camera.position.z += Math.cos(aim.yaw) * 1.7 * e; camera.rotation.x += (-0.30 - camera.rotation.x) * e; }   // beaten: you see yourself lying there, and who is coming
   camera.fov = camFov + (viewMode === 'third' ? 7 * foe.far - 7 * rival.zoom : 0) + fovKick * 7 - charge * 3 - overcharge * 5;   // leans in while mana gathers, snaps back on release
   applyCineCamera(); arriveCamera(rawDt); camera.updateProjectionMatrix();
@@ -310,7 +310,7 @@ function frame() {
   updateEffects(dt);
   place.now.update?.(dt, t, rawDt);
   updateSkills(dt, rawDt, now);
-  updateStructures(); updateBlade(rawDt); updateRifts(dt, rawDt); updateHound(rawDt, dt);
+  updateStructures(); updateBlade(rawDt); updateBlank(rawDt, dt); updateAirStrokes(rawDt); updateRifts(dt, rawDt); updateHound(rawDt, dt);
   updateMood(rawDt, dt); if (dt > 0) updatePillars(dt);
   updateSmoke(dt); updateStone(dt); worldFX.update(dt); mistFX.update(dt); handFX.update(dt);
   windUniform.value = t;
@@ -318,7 +318,7 @@ function frame() {
   // ---- post uniforms ----
   camera.updateMatrixWorld(true); cullPlantsBehind(); keepLand(); gatherGlows(); for (let i = 0; i < GLOWS; i++) { post.uniforms.uGP.value[i].copy(glowPos[i]); post.uniforms.uGC.value[i].copy(glowCol[i]); }
   { const th = Math.tan(camera.fov * 0.5 * 0.0174533); post.uniforms.uTan.value.set(th * camera.aspect, th); post.uniforms.uNF.value.set(camera.near, camera.far); }
-  const op = orb.getWorldPosition(tmpV).project(camera);
+  blankLook(); const op = orb.getWorldPosition(tmpV).project(camera);
   post.uniforms.uOrb.value.set(op.x * 0.5 + 0.5, op.y * 0.5 + 0.5, charge * 0.6 + (charging ? 0.25 : 0) + windK * 0.6 + overcharge * 0.6);
   post.uniforms.uTime.value = now * 0.001;
   post.uniforms.uVig.value = charge * 0.05 + windK * 0.05 + overcharge * 0.09;
@@ -355,7 +355,7 @@ function frame() {
   const tn = charge < MIN_CHARGE ? '' : TIER_NAMES[currentTier()]; if (tierEl.textContent !== tn) { tierEl.textContent = tn; tierEl.classList.remove('up'); void tierEl.offsetWidth; tierEl.classList.add('up'); }
   updateStatus(now);
 
-  renderer.setRenderTarget(rt); renderer.render(scene, camera); keepSeen();
+  drawGates(); renderer.setRenderTarget(rt); renderer.render(scene, camera); scene.matrixWorldAutoUpdate = true; keepSeen();
   renderDaubs(); renderBloom();
   renderer.setRenderTarget(null); renderer.render(postScene, postCam); liftCurtain();
   sendFrame();
@@ -385,6 +385,7 @@ const DEBUG_HOOKS = {
   shootAt: (el, tier, x, y, z) => { const start = orb.getWorldPosition(new THREE.Vector3()), p = new THREE.Vector3(x, y, z), e = ELEMS[el];
     if (tier === 2) castUlt(e, start, p); else if (e.id === 'earth') spawnRockShot(start, p, tier); else spawnBolt(e, tier, start, p); },
   map, saga, SAGA, openMap, pickPlace, winPlace, endGame: (w) => endGame(w), startGame, curtain, arrive,
+  relP, reach, setBoneC, _HX, film: cine, projectiles, castBlank, hollows, ringed, hollowBusy, jumpMate, drain, gather, hold3, clearBlank, trackHold, HUSH, hop, gates, page, openGates, hopGo, pullGates, gateSpots, pinchHand, trackPinch, useHands, landMark, airStrokes, clearGates, GATE,
   THREE, place, PLACES, newPlace, goPlace, newLand, paint, toon,
   fly, inReach, trackLift, preyAhead, preyNear, HOMING, cine: (i, x, z) => startCine(i, new THREE.Vector3(x, 0, z)), volley: (i, x, z) => volley(i, onGround(new THREE.Vector3(x, 0, z)).setY(groundH(x, z) + 1)), muzzle: (i, tier) => { const st = orb.getWorldPosition(new THREE.Vector3()); muzzle(ELEMS[i], tier, st, aimFwd(new THREE.Vector3())); }, fx: () => ({ sigils: sigils.length, missiles: missiles.length, ults: ults.length, cuts: cuts.length, focus: FOCUS.k, cine: cine.t, combo: combo.n }),
   tick: (n, dt = 1 / 30) => { DEBUG_DT = dt; try { for (let i = 0; i < n; i++) frame(); } finally { DEBUG_DT = null; } }, view: (v) => setView(v), aim: (yaw, pitch) => { aim.ty = yaw; aim.tp = pitch; },

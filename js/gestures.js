@@ -47,7 +47,7 @@ class HandReader {
   constructor() { this.reset(); }
   reset() { this.t = 0; this.name = 'none'; this.votes = null; this.out = null; this.since = 0; }
   look(lm, wl, A, now, hound) {
-    const r = readHand(lm, wl, A), s = scoreHand(r, this.name === 'lift' && now - this.t < 450), fresh = !this.votes || now - this.t > 450, k = fresh ? 1 : 1 - Math.exp(-(now - this.t) / 55); s.hound = hound ? 1.4 : 0; this.t = now;
+    const r = readHand(lm, wl, A), s = scoreHand(r, this.name === 'lift' && now - this.t < 450), fresh = !this.votes || now - this.t > 450, k = fresh ? 1 : 1 - Math.exp(-(now - this.t) / 55); s.hound = hound ? 1.4 : 0; s.pinch = !hound && pinchSign(lm, wl, A, r, this.name === 'pinch') ? 1.45 : 0; this.t = now;
     if (fresh) { this.votes = { ...s }; this.out = r.out.slice(); this.name = 'half'; this.since = now; } else { for (const g in s) this.votes[g] += (s[g] - this.votes[g]) * k; r.out.forEach((v, i) => { this.out[i] += (v - this.out[i]) * k; }); }
     let best = this.name, top = (this.votes[best] ?? 0) + 0.12; for (const g in this.votes) if (this.votes[g] > top) { best = g; top = this.votes[g]; }
     if (best !== this.name) { this.name = best; this.since = now; } r.now = s;
@@ -78,7 +78,7 @@ function askFor(key, name, fn) {
 function grantWish(now) { if (!wish.fn) return; if (now > wish.until || !inGame()) wish.fn = null; else if (wish.fn()) wish.fn = null; }
 
 /* ---- what the camera sees, in words, on the preview ---- */
-const SIGN_NAMES = { lift: '🫴 掌心托起・飛行', open: '🖐️ 張開・儲氣', fist: '✊ 握拳・放招', sword: '✌️ 劍指・寫字', point: '☝️ 食指・一揮雷擊', claw: '🦀 爪形・冰霜', half: '🤚 手', hound: '🐕 狗仔・神犬', none: '舉高隻手俾鏡頭見到' };
+const SIGN_NAMES = { lift: '🫴 掌心托起・飛行', open: '🖐️ 張開・儲氣', fist: '✊ 握拳・放招', sword: '✌️ 劍指・寫字', point: '☝️ 食指・一揮雷擊', claw: '🦀 爪形・冰霜', half: '🤚 手', pinch: '👌 揀位・瞬移', hound: '🐕 狗仔・神犬', none: '舉高隻手俾鏡頭見到' };
 const coach = { text: '', dark: false, next: 0, cv: null };
 function handTrouble(lm, size) { const xs = [0, 4, 8, 12, 20].filter((i) => lm[i].x < 0.005 || lm[i].x > 0.995 || lm[i].y < 0.005 || lm[i].y > 0.995).length; return xs > 1 ? '⚠️ 隻手出咗鏡頭' : size < 0.085 ? '⚠️ 坐近啲' : size > 0.52 ? '⚠️ 坐後啲' : ''; }
 function coachSay(text, warn = false) { if (text === coach.text) return; coach.text = text; const el = $('camLabel'); el.textContent = text; el.classList.toggle('warn', warn); }

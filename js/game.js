@@ -84,7 +84,7 @@ function clearBattlefield() {
   for (const sb of [...snowballs]) { if (sb.mesh.parent) { scene.remove(sb.mesh); scene.remove(sb.ring); } }
   snowballs.length = 0; hittables.length = 0;
   for (const w of walls) { physics.removeRigidBody(w.body); scene.remove(w.mesh); } walls.length = 0;
-  rebuildRuins(); resetBossArena(); clearArcana(); clearFoe(); clearRival();
+  rebuildRuins(); resetBossArena(); clearArcana(); clearFoe(); clearRival(); clearHop(); clearGates(); clearBlank();
   resetMove();
   for (let i = physObjs.length - 1; i >= 0; i--) removePhysObj(i);
 }

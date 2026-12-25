@@ -69,6 +69,7 @@ function warmUp() {
   keep.add(beastModel(MONSTERS.slime).g);
   { const R = houndRig(); for (const m of [houndMat, houndInk, R.ghosts[0].m.material]) { const s = new THREE.SkinnedMesh(R.geo, m); s.bind(R.skel, new THREE.Matrix4()); keep.add(s); } keep.add(new THREE.Mesh(mawGeo, maw.mat)); }
   for (const t of [glyphTex, noiseTex, crackTex, starTex]) renderer.initTexture(t);
+  airStroke(far, far, far, far, { w: 0.1 }); pairFor(true); pairFor(false);   // the two scrolls and the strokes in the air are made here, not in the middle of a fight
   scene.add(keep); const prev = renderer.getRenderTarget(); renderer.setRenderTarget(rt); renderer.compile(scene, camera); renderer.setRenderTarget(prev); keep.visible = false; Object.assign(FX, old);
   console.info(`Spell shaders ready in ${(performance.now() - t0).toFixed(0)} ms (${renderer.info.programs.length} programs)`);
 }

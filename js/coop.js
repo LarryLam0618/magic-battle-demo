@@ -2,8 +2,8 @@
 // The one who opened the room is the judge of the boss: what it does next, whom it looks at, how much strength it has left. Everything it does
 // is said to the other computer as one word (cue('act', '火')) and both play the same scene. Each computer judges only its own hero: was I hit,
 // did I hit. So nobody is ever struck by something their own screen did not show. Nothing slows down in a battle for two: there is one clock.
-const DUO_V = 1, DUO_HP = { emp: 1.8, self: 2 }, HELP = { reach: 2.6, time: 3, hp: 45 }, SILENCE = 9000;
-const duo = { place: 2, ready: [false, false], here: [false, false], hero: 'him', look: null, met: false, away: false, owed: 0, crack: 0, sendT: 0, sent: 0, boss: null, lostT: 0, lie: 0, help: 0, warned: false, lx: 0, lz: 0, lt: 0, dressed: false, eyeT: 0 };
+const DUO_V = 2, DUO_HP = { emp: 1.8, self: 2 }, HELP = { reach: 2.6, time: 3, hp: 45 }, SILENCE = 9000;
+const duo = { place: 2, ready: [false, false], here: [false, false], hero: 'him', look: null, met: false, away: false, owed: 0, crack: 0, sendT: 0, sent: 0, boss: null, lostT: 0, lie: 0, help: 0, warned: false, lx: 0, lz: 0, lt: 0, dressed: false, eyeT: 0, beatT: 0 };
 const r2 = (v) => Math.round(v * 100) / 100, flat3 = (v) => [r2(v.x), r2(v.y), r2(v.z)], num3 = (v, lo = -120, hi = 120) => (Number.isFinite(v) ? clamp(v, lo, hi) : 0), vec3 = (x, y, z) => new THREE.Vector3(num3(x), num3(y), num3(z)), elem3 = (i) => clamp(i | 0, 0, 3);
 const allDown = () => player.dead && (!coop.on || mate.down), bossOn = () => (foe.on && foe.alive) || (rival.on && rival.alive);
 
@@ -34,11 +34,12 @@ function bothReady() { if (coop.me === 0 && duo.met && duo.ready[0] && duo.ready
 // somebody opened the page with a room in the address
 function knock() { const code = cleanCode(new URLSearchParams(location.search).get('room')); if (code.length !== 5 || knock.done) return; knock.done = true; openLobby(); $('lbCode').value = code; joinRoom(code); }
 link.onState = (s, why) => {
-  if (s === 'open') { Object.assign(duo, { ready: [false, false], met: false, away: false }); const c = CAST[castId]; let own = {}; try { own = JSON.parse(localStorage.getItem(c.lookKey) || '{}') || {}; } catch (e) { /* private mode */ } mail('hi', DUO_V, castId, own); if (document.hidden) mail('away', true); clearInterval(duo.pulse); duo.pulse = setInterval(pulse, 1000); drawLobby(); lbSay('連到喇！'); sfxDing(); return; }
+  if (s === 'open') { Object.assign(duo, { ready: [false, false], met: false, away: false }); const c = CAST[castId]; let own = {}; try { own = JSON.parse(localStorage.getItem(c.lookKey) || '{}') || {}; } catch (e) { /* private mode */ } mail('hi', DUO_V, castId, own); if (document.hidden) mail('away', true); clearInterval(duo.pulse); duo.beatT = 0; duo.pulse = setInterval(pulse, 1000); drawLobby(); lbSay('連到喇！'); sfxDing(); return; }
   if (s === 'off') { clearInterval(duo.pulse); if (coop.on) { alone(why); return; } }
   drawLobby(); lbSay(why || { asking: '開緊房…', waiting: '等緊隊友入嚟…', joining: '入緊房…', off: '' }[s] || '', !!why);
 };
-function pulse() { if (link.state !== 'open') return; mail('beat'); if (performance.now() - link.at > SILENCE) hangUp('太耐收唔到隊友嘅消息'); }
+// a slow computer may stand still for a while as it builds a place. If it was this one, first hear what has come in meanwhile
+function pulse() { const now = performance.now(), late = now - (duo.beatT || now); duo.beatT = now; if (link.state !== 'open') return; mail('beat'); if (late > 2500) link.at = now; if (now - link.at > (stillDressing() ? 40000 : SILENCE)) hangUp('太耐收唔到隊友嘅消息'); }
 document.addEventListener('visibilitychange', () => { if (link.state === 'open') mail('away', document.hidden); });
 
 /* ---- setting out together ---- */
@@ -99,6 +100,11 @@ const HEAR = {
   sky(x, z) { if (coop.on) asGhost(() => skyVolley(vec3(x, 0, z))); }, wall(x, z, yaw) { if (coop.on) { const c = vec3(x, 0, z); c.y = groundH(c.x, c.z); stoneWall(c, num3(yaw, -7, 7)); } }, dog(i, x, y, z) { if (coop.on) pup.go(elem3(i), vec3(x, y, z)); },
   dash(x, z, r) { if (!coop.on) return; Object.assign(mate.bags[0][1], { dashT: DASH_TIME, dashX: num3(x, -1, 1), dashZ: num3(z, -1, 1), dashDir: num3(r, -1, 1) }); const p = mate.p; for (let i = 0; i < 5; i++) mistFX.spawn(p.x, p.y + 0.3, p.z, -x * rand(1, 3), rand(0.2, 0.8), -z * rand(1, 3), 0.8, rand(0.8, 1.4), C(0xe0d8c8), C(0xf0ece4), 0, 2, 1.5, 0.4); },
   ink(L, P, F, q, size, far) { if (!coop.on || !Array.isArray(L)) return; const S = readInk(L); if (!S.length) return; mate.kept = S; Object.assign(mate.bags[3][1], { poseT: 0.65, px: 1, py: 0.2 }); const f = vec3(...F), Q = new THREE.Quaternion(...q.slice(0, 4).map((v) => num3(v, -1, 1))).normalize(), z = num3(size, 1, 30); if (f.lengthSq() < 0.1) return; f.normalize(); asGhost(() => flyGlyph(S, innerWidth / 2, innerHeight / 2, vec3(...P), f, Q, (go) => z * (1 + go * 0.12), 0, { dist: num3(far, 1, 80) }, new THREE.Vector3(1, 0, 0).applyQuaternion(Q), null, S.reduce((a, s) => a + s.L, 0) / innerHeight)); sfxSlash(S.length); },
+  // here now, there now
+  hop(x, z) { if (!coop.on || mate.down) return; const from = mate.p.clone(), to = vec3(x, 0, z); to.y = groundH(to.x, to.z) + mate.h; const dir = to.clone().sub(from).setY(0); if (dir.length() < 0.5) return; dir.normalize(); hopFrom(from, to, dir); mate.go = { t: 0, to, dir, done: false }; },
+  gate(ax, az, bx, bz, yaw) { if (!coop.on) return; const a = vec3(ax, 0, az), b = vec3(bx, 0, bz); a.y = groundH(a.x, a.z); b.y = groundH(b.x, b.z); const p = pairFor(false); setPair(p, a, b, num3(yaw, -7, 7)); gateBurst(p); },
+  thru(x, z) { if (!coop.on) return; const to = vec3(x, 0, z); to.y = groundH(to.x, to.z); jumpMate(to.x, to.z); inkSplash(to, 0.8); spawnRing(to.clone().setY(to.y + 0.1), AXIS_Y, 3.6, 0.4, 0xffdf9a); for (const p of gates) if (p.on) for (const D of p.d) if (D.pos.distanceTo(to) < 3) for (const E of p.d) E.u.uHeat.value = 1.2; if (actx) noise(0.3, 'bandpass', 500, 2600, 0.14, 1.3); },
+  blank(x, y, z) { if (!coop.on) return; const to = vec3(x, y, z); to.y = Math.max(to.y, groundH(to.x, to.z) + 1.1); asGhost(() => openHollow(hollows[1], to, { R: roomFor(clamp(Math.hypot(to.x - mate.p.x, to.z - mate.p.z), HUSH.near, HUSH.far)) })); },
   // falling down
   down() { if (!coop.on) return; mate.down = true; mate.up = 0; if (!player.dead) { banner('隊友跌低咗', '行去佢身邊企三秒，扶返佢起身', 3000); sfxGong(0.4); } }, up() { mate.down = false; mate.up = 0; }, lift() { if (coop.on && player.dead && inGame()) getUp(HELP.hp); }, lost() { if (coop.guest && inGame()) endGame(false); },
   // from the guest: what they did to the boss
@@ -121,7 +127,7 @@ link.onWord = (m) => { if (typeof m[0] !== 'string' || !Object.hasOwn(HEAR, m[0]
 
 /* ---- how things are, twenty times a second ---- */
 link.onNow = (m) => {
-  const N = mate.net; if (!coop.on || m.length < 19 || !(m[0] > N.n)) return; N.n = m[0]; N.at = performance.now(); N.x = num3(m[1], -60, 60); N.z = num3(m[2], -60, 60); N.h = num3(m[3], 0, 30); N.yaw = num3(m[4], -400, 400); N.pitch = num3(m[5], -2, 2); N.vx = num3(m[6], -30, 30); N.vz = num3(m[7], -30, 30); N.charge = num3(m[8], 0, 1); N.over = num3(m[9], 0, 1);
+  const N = mate.net; if (!coop.on || m.length < 19 || !(m[0] > N.n)) return; N.n = m[0]; N.at = performance.now(); N.x = num3(m[1], -60, 60); N.z = num3(m[2], -60, 60); if (N.at < mate.hold && Math.hypot(N.x - mate.hx, N.z - mate.hz) > 3) { N.x = mate.hx; N.z = mate.hz; } N.h = num3(m[3], 0, 30); N.yaw = num3(m[4], -400, 400); N.pitch = num3(m[5], -2, 2); N.vx = num3(m[6], -30, 30); N.vz = num3(m[7], -30, 30); N.charge = num3(m[8], 0, 1); N.over = num3(m[9], 0, 1);
   mate.elem = elem3(m[10]); mate.frost = !!(m[11] & 1); mate.asked = Math.hypot(N.vx, N.vz) > 0.4; if (m[11] & 2) Object.assign(mate.bags[3][1], { poseT: 0.2, px: num3(m[16], -2, 2), py: num3(m[17], -2, 2) }); if (m[11] & 4) mate.bags[4][1].poseT = 0.2; mate.hp = num3(m[12], 0, 100); mate.mp = num3(m[13], 0, 100); mate.ward = num3(m[14], 0, 1); duo.help = num3(m[15], 0, 1);
   const b = m[18]; if (coop.guest && Array.isArray(b)) { duo.boss = { x: num3(b[2]), z: num3(b[3]), vx: num3(b[4], -30, 30), vz: num3(b[5], -30, 30), at: N.at }; const B = b[0] === 'r' ? rival : foe; if (B.on && B.alive) { const hp = num3(b[1], 0, 1e5); B.hp = duo.owed > 0 || performance.now() - duo.hitAt < 350 ? Math.min(B.hp, hp) : hp; if (B === foe) { if (foe.down <= 0) foe.crack = num3(b[6], 0, 100); } else { rival.mp = num3(b[6], 0, 100); } } }
 };

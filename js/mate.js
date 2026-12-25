@@ -42,7 +42,7 @@ const mateStand = (() => { const g = new THREE.Group(), m = new THREE.MeshLamber
 function mateShown(on) { mate.root.visible = on; if (mate.dress) for (const c of [...mate.dress.hero.cloths, ...mate.dress.hero.tails]) c.meshes.forEach((m) => { m.visible = on; }); }
 const _mv = new THREE.Frustum(), _mm = new THREE.Matrix4(), _ms = new THREE.Sphere();
 function showMate(on) {
-  mate.on = on; mate.wait = mate.turn = 0; mateShown(on); mateStand.visible = on && !mate.dress; if (!on) { mateGlow.g.visible = false; if (mateFrost.beam) mateFrost.beam.group.visible = false; pup.stop(); }
+  mate.on = on; mate.go = null; mate.hold = 0; if (mate.dress) mate.dress.ani.gone.value = 0; mate.wait = mate.turn = 0; mateShown(on); mateStand.visible = on && !mate.dress; if (!on) { mateGlow.g.visible = false; if (mateFrost.beam) mateFrost.beam.group.visible = false; pup.stop(); }
 }
 function placeMate(x, z) { freshSelf(mate.bags, mate.nums); const M = mate.bags[0][1]; M.x = x; M.z = z; Object.assign(mate.net, { x, z, h: 0, yaw: 0, pitch: -0.04, vx: 0, vz: 0, charge: 0, over: 0, at: performance.now(), n: -1 }); Object.assign(mate, { vx: 0, vz: 0, h: 0, yaw: 0, hp: 100, mp: 100, down: false, up: 0, ward: 0, frost: false, fallen: 0, charge: 0, asked: false }); mate.p.set(x, groundH(x, z), z); if (mate.dress) for (const c of mate.dress.hero.cloths) c.cx = c.cz = undefined; }
 
@@ -58,12 +58,19 @@ function mateLights(raw) {
   mateFrost.k += ((mate.frost ? 1 : 0) - mateFrost.k) * Math.min(1, raw * 9); if (mateFrost.k > 0.03) { const F = mateFrost; F.beam ||= (() => { const b = makeComet(PAL.frost, { len: 8.5, wob: 0.55, rough: 0.95, stripe: 0.2, heat: 0.05 }); scene.add(b.group); return b; })(); const w = 0.62 * F.k; F.beam.group.visible = true; F.beam.group.position.copy(h).addScaledVector(f, 0.4 + 8.2 * w); F.beam.group.quaternion.copy(aimQ(f)); F.beam.group.scale.set(w, w, w * 1.15); F.beam.update(raw * 1.6); for (let i = 0; i < 5 * QF; i++) { tmpV.randomDirection().multiplyScalar(0.28).add(f).normalize().multiplyScalar(rand(9, 15)); worldFX.spawn(h.x, h.y, h.z, tmpV.x, tmpV.y, tmpV.z, rand(0.4, 0.7), rand(0.1, 0.22), C(0xffffff), C(0x8fdcff), -1, 1.5); } } else if (mateFrost.beam) mateFrost.beam.group.visible = false;
 }
 
+/* ---- they are somewhere else now, and so is everything that hangs on them ---- */
+function jumpMate(x, z) {   // hold: what was sent before the leap may still arrive after it
+  const N = mate.net, M = mate.bags[0][1], dx = x - M.x, dz = z - M.z, dy = groundH(x, z) - groundH(M.x, M.z); M.x = N.x = mate.hx = x; M.z = N.z = mate.hz = z; mate.hold = performance.now() + 400; mate.p.set(x, groundH(x, z) + mate.h, z);
+  if (mate.dress) wear(mate.dress, () => lend(mate.bags, mate.nums, hero.legs, false, () => shiftHero(dx, dy, dz)));
+}
+function mateLeaps(raw) { const G = mate.go; if (!G) return; const g = mate.dress?.ani.gone || {}; G.t += raw; if (!G.done) { g.value = Math.min(1, G.t / HOP.out); if (G.t >= HOP.out) { G.done = true; jumpMate(G.to.x, G.to.z); hopTo(G.to, G.dir); } } else { const k = (G.t - HOP.out) / HOP.in; g.value = 1 - smooth01(k); if (k >= 1) { g.value = 0; mate.go = null; } } }
+
 /* ---- one step of their life here ---- */
 function stepMate(raw, dt) {
-  if (!mate.on) return; const N = mate.net, [M, F, , P, H, , A] = mate.bags.map((b) => b[1]), n = mate.nums, age = Math.min((performance.now() - N.at) / 1000, 0.25), ez = (r) => 1 - Math.exp(-raw * r), before = Math.hypot(M.vx, M.vz);
+  if (!mate.on) return; mateLeaps(raw); const N = mate.net, [M, F, , P, H, , A] = mate.bags.map((b) => b[1]), n = mate.nums, age = Math.min((performance.now() - N.at) / 1000, 0.25), ez = (r) => 1 - Math.exp(-raw * r), before = Math.hypot(M.vx, M.vz);
   M.vx += (N.vx - M.vx) * ez(16); M.vz += (N.vz - M.vz) * ez(16); const ex = N.x + N.vx * age - M.x, ez2 = N.z + N.vz * age - M.z; if (Math.hypot(ex, ez2) > 6) { M.x += ex; M.z += ez2; mate.bags[2][1].first = true; } else { M.x += M.vx * raw + (ex - M.vx * raw) * ez(8); M.z += M.vz * raw + (ez2 - M.vz * raw) * ez(8); }
   const was = F.h; F.h += (N.h - F.h) * ez(12); F.v += (clamp((F.h - was) / Math.max(raw, 1e-3), -8, 8) - F.v) * ez(8); const air = F.h > 0.25; F.k += ((air ? 1 : 0) - F.k) * ez(6); F.lean += (clamp(Math.hypot(M.vx, M.vz) * 0.05, 0, 0.4) - F.lean) * ez(5);
-  A.yaw += turnBy(N.yaw - A.yaw) * ez(14); A.pitch += (N.pitch - A.pitch) * ez(12); n.charge += (N.charge - n.charge) * ez(14); n.overcharge += (N.over - n.overcharge) * ez(14); n.elem = mate.elem; n.recoil *= Math.exp(-raw * 7); P.poseT = Math.max(0, P.poseT - raw); H.poseT = Math.max(0, H.poseT - raw); if (M.dashT > 0) M.dashT -= raw;
+  A.yaw += turnBy(N.yaw - A.yaw) * ez(14); A.pitch += (N.pitch - A.pitch) * ez(12); n.charge += (N.charge - n.charge) * ez(14); n.overcharge += (N.over - n.overcharge) * ez(14); n.elem = mate.elem; n.recoil *= Math.exp(-raw * 7); P.poseT = Math.max(0, P.poseT - raw); H.poseT = Math.max(0, H.poseT - raw); if (mate.bags[7][1].t > 0) mate.bags[7][1].t -= raw; if (M.dashT > 0) M.dashT -= raw;
   mate.fallen += ((mate.down ? 1 : 0) - mate.fallen) * ez(mate.down ? 7 : 4); Object.assign(mate, { vx: M.vx, vz: M.vz, h: F.h, yaw: A.yaw, pitch: A.pitch, charge: N.charge }); mate.p.set(M.x, groundH(M.x, M.z) + F.h, M.z); const R = mate.root; R.position.copy(mate.p); R.rotation.set(0, A.yaw, 0);
   // out of the picture, shadow and all: only where they are is kept. Just outside it: a third of the work, for the shadow
   _mv.setFromProjectionMatrix(_mm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); _ms.center.copy(mate.p).y += 1; _ms.radius = 8; const near = _mv.intersectsSphere(_ms); _ms.radius = 2.2; const seen = near && _mv.intersectsSphere(_ms); if (R.visible !== near) mateShown(near);

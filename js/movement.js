@@ -125,7 +125,7 @@ function takeStride(rawDt, before, asked, air) {
   return { cy, sy, sp };
 }
 function updateMovement(rawDt) {
-  const before = Math.hypot(move.vx, move.vz), ease = (r) => 1 - Math.exp(-rawDt * r);
+  const x0 = move.x, z0 = move.z, before = Math.hypot(move.vx, move.vz), ease = (r) => 1 - Math.exp(-rawDt * r);
   move.cd = Math.max(0, move.cd - rawDt); move.iframe = Math.max(0, move.iframe - rawDt);
   const free = inGame() && !player.dead, on = (k) => (free && move[k] ? 1 : 0), seen = free && face.neutral !== null && (walkFree ? performance.now() - face.at < 450 : face.present);
   let r = on('keyR') - on('keyL'), f = walkFree ? on('keyF') - on('keyB') : 0; const key = !!(r || f);
@@ -141,7 +141,7 @@ function updateMovement(rawDt) {
   else runTo(move.target, rawDt);
   if (!walkFree) { if (Math.abs(move.x) > MOVE_RANGE) { move.x = clamp(move.x, -MOVE_RANGE, MOVE_RANGE); move.vx = 0; } }
   else if (stepAround(rawDt) && asked) { move.edgeT += rawDt; if (move.edgeT > 1.1) { move.edgeT = -5; flashMsg = '去到場地邊，望返另一邊再行'; flashMsgUntil = performance.now() + 1800; } } else move.edgeT = Math.min(0, move.edgeT + rawDt);
-  updateFlight(rawDt, free); const air = fly.h > 0.25; PLAYER_POS.set(move.x, groundH(move.x, move.z) + fly.h + Math.sin(performance.now() * 0.0021) * 0.07 * fly.k, move.z); charRoot.position.copy(PLAYER_POS);
+  walkThrough(x0, z0); updateFlight(rawDt, free); const air = fly.h > 0.25; PLAYER_POS.set(move.x, groundH(move.x, move.z) + fly.h + Math.sin(performance.now() * 0.0021) * 0.07 * fly.k, move.z); charRoot.position.copy(PLAYER_POS);
   if (playerBody) playerBody.setNextKinematicTranslation({ x: PLAYER_POS.x, y: PLAYER_POS.y + 1.1, z: PLAYER_POS.z });
   const { cy, sp, sy } = takeStride(rawDt, before, asked, air); charModel.rotation.z = -move.tilt;
   const trail = Math.min(0.055, 0.75 / Math.max(sp, 0.01)); move.lx += (move.vx * trail - move.lx) * ease(4.5); move.lz += (move.vz * trail - move.lz) * ease(4.5); move.lag = move.lx * cy - move.lz * sy;   // the camera trails a little behind

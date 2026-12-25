@@ -48,7 +48,7 @@ function updateMarks(dt) {   // a few motes in the element's colour rise from a 
 
 /* ---- dodging through an attack at the last moment: time slows and mana comes back ---- */
 function perfectDodge() {
-  if (move.perfect || move.cd < 0.75) return false; move.perfect = true;
+  if (move.perfect || (move.cd < 0.75 && !hop.go)) return false; move.perfect = true;
   slowmo.t = 0.95; player.mp = Math.min(player.maxMp, player.mp + 20); FX.lines = 1; FX.center.copy(PLAYER_POS).setY(PLAYER_POS.y + 1.3); spawnWave(FX.center.clone(), 0.7, 0.7, 0.5);
   popup('完美閃避', PLAYER_POS.clone().add(tmpV.set(0, 2.3, 0)), true, 'gold'); if (actx) { tone('sine', 1760, 880, 0.5, 0.14); noise(0.5, 'lowpass', 2400, 200, 0.25); }
   return true;

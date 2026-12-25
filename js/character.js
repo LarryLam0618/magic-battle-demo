@@ -164,11 +164,12 @@ function attachCastRig(rig) {
 }
 
 const _qs = new THREE.Quaternion(), _qa3 = new THREE.Quaternion(), _down = new THREE.Vector3(0, -1, 0);
+const gather = { t: 0, k: 0, go: 0 };   // a ball held between two hands (blank.js); go: thrown
 let poseK = 0, poseO = 0, poseM = 0, poseS = 0;   // smoothed: casting stance, full-power brace, title-screen pose, blade hand
 const _HX = (rig, side, F, n) => basisQ(F, n).multiply((side === 'right' ? rig.handBasisRest : rig.lHandBasisRest).clone().invert()).multiply(rig.rest[side + 'Hand']);   // hand turned so its fingers point along F and its palm faces n
 function poseRig(rig, pitch, curl, windK, dt = 1 / 60) {
   const { B, rest, fwd, right, up } = rig, now = performance.now(), V = (r, u, f) => new THREE.Vector3().addScaledVector(right, r).addScaledVector(up, u).addScaledVector(fwd, f), aa = (ax, a) => new THREE.Quaternion().setFromAxisAngle(ax, a);
-  const drawing = slash.drawing || slash.poseT > 0, sign = hound.poseT > 0, want = drawing || sign ? 1 : clamp(Math.max(charge * 2.5, recoil, cast ? 1 : 0), 0, 1), menu = phase === 'menu' && !editorOpen ? 1 : 0;
+  const drawing = slash.drawing || slash.poseT > 0, sign = hound.poseT > 0, want = drawing || sign || gather.t > 0 ? 1 : clamp(Math.max(charge * 2.5, recoil, cast ? 1 : 0), 0, 1), menu = phase === 'menu' && !editorOpen ? 1 : 0;
   const ez = (r) => 1 - Math.exp(-dt * r); poseK += (want - poseK) * ez(12); poseO += ((!drawing && cine.t < 0 ? clamp(overcharge * 1.6, 0, 1) : 0) - poseO) * ez(9); poseM += (menu - poseM) * ez(7.7); poseS += ((drawing ? 1 : 0) - poseS) * ez(26);
   const k = poseK, o = poseO, m = poseM * (1 - k), cin = cine.t >= 0 ? clamp(Math.min(cine.t / 0.25, (cine.dur - cine.t) / 0.12), 0, 1) : 0;   // ultimate: hand to the sky, then thrown forward
   const sway = Math.sin(now * 0.0019), idle = 1 - k, her = vrmState.cast?.her ? 1 : 0;   // she stands closer, runs lighter and keeps one hand at her sash
@@ -221,6 +222,10 @@ function poseRig(rig, pitch, curl, windK, dt = 1 / 60) {
   let qH = qL.clone().multiply(rest.rightHand).slerp(_HX(rig, 'right', F, T).slerp(qBlade, poseS), k);
   if (A * idle > 0.01) { const [u, l, h] = press(1); qU.slerp(toQ(rig.armRest, u), A * idle); qL.slerp(toQ(rig.armRest, l), A * idle); qH.slerp(h, A * idle); }
   if (m > 0.01) { const w = relP(B('rightUpperArm')).add(her ? V(0.075, -0.08 + sway * 0.006, 0.27) : V(0.13, -0.17 + sway * 0.006, 0.3)), [u, l] = reach(rig, 'right', w, V(0.55, -0.8, -0.3)); qU.slerp(u, m); qL.slerp(l, m); qH.slerp(_HX(rig, 'right', V(0.42, 0.3, 0.8).normalize(), V(-0.1, 1, 0.15).normalize()), m); }
+  gather.k += ((gather.t > 0 ? 1 : 0) - gather.k) * ez(gather.t > 0 ? 15 : 8); const Hk = gather.k, holdArm = (side) => {   // a ball between the two palms, then both of them pushed forward
+    const sg = side === 'right' ? 1 : -1, go = gather.go, w = relP(B('upperChest') || B('chest')).add(V(sg * (0.205 - 0.09 * go), -0.10 + 0.13 * go + (viewMode === 'first' ? 0.18 : 0) + sway * 0.004, 0.30 + 0.17 * go)), [u, l] = reach(rig, side, w, V(sg * 0.75, -0.8, -0.1));
+    return [u, l, _HX(rig, side, V(-sg * 0.10, 0.80 - 0.05 * go, 0.60 - 0.35 * go).normalize(), V(-sg * (1 - 0.9 * go), 0.05, 0.10 + 1.1 * go).normalize())]; };
+  if (Hk > 0.01) { const [u, l, h] = holdArm('right'); qU.slerp(u, Hk); qL.slerp(l, Hk); qH.slerp(h, Hk); }
   setBoneC(B('rightUpperArm'), qU.multiply(rest.rightUpperArm)); setBoneC(B('rightLowerArm'), qL.multiply(rest.rightLowerArm)); setBoneC(B('rightHand'), qH);
   // left arm: relaxed  ->  swept back for balance  ->  at full power it braces the casting wrist
   const lu = V(-0.2 - 0.36 * k, -0.95 + 0.25 * k, 0.08 - 0.62 * k).normalize(), ll = V(-0.14 - 0.62 * k, -0.9 + 0.55 * k, 0.4 - 0.75 * k).normalize(); if (R > 0.002) { lu.lerp(pump(-1, false), R * 0.94).normalize(); ll.lerp(pump(-1, true), R * 0.94).normalize(); } let pU = toQ(rig.lArmRest, lu), pL = toQ(rig.lArmRest, ll), pH = pL.clone().multiply(rest.leftHand);
@@ -229,10 +234,11 @@ function poseRig(rig, pitch, curl, windK, dt = 1 / 60) {
   if (o > 0.01) { const wr = relP(B('rightHand')).addScaledVector(T, -0.09).addScaledVector(up, -0.055).addScaledVector(right, -0.02), [u, l] = reach(rig, 'left', wr, V(-0.5, -0.85, 0)); pU.slerp(u, o); pL.slerp(l, o); pH.slerp(_HX(rig, 'left', V(0.7, 0.35, 0.45).normalize(), V(0.25, 0.9, -0.1).normalize()), o); }
   const calm = her * idle * (1 - R) * (1 - A) * (1 - o); if (her ? calm > 0.01 : m > 0.01) {   // his left hand rests on the hip; hers waits at the sash, and on the title screen it carries the writing arm
     const q = her ? calm : m, w = her ? relP(B('leftUpperArm')).add(V(0.075, -0.255 + sway * 0.003, 0.185)).lerp(relP(B('leftUpperArm')).add(V(0.2, -0.17 + sway * 0.006, 0.2)), m) : relP(B('leftUpperArm')).add(V(-0.13, -0.42, 0.06)), [u, l] = reach(rig, 'left', w, her ? V(-0.75, -0.6, -0.15) : V(-0.8, -0.1, -0.6)); pU.slerp(u, q); pL.slerp(l, q); pH.slerp(her ? _HX(rig, 'left', V(0.9, 0.12 + 0.2 * m, 0.25).normalize(), V(0.15, -0.35 + 0.9 * m, -0.9).normalize()) : l.clone().multiply(rest.leftHand), q); }
+  if (Hk > 0.01) { const [u, l, h] = holdArm('left'); pU.slerp(u, Hk); pL.slerp(l, Hk); pH.slerp(h, Hk); }
   setBoneC(B('leftUpperArm'), pU.multiply(rest.leftUpperArm)); setBoneC(B('leftLowerArm'), pL.multiply(rest.leftLowerArm)); setBoneC(B('leftHand'), pH);
   // fingers: each element is held its own way, and a real fist in front of the camera closes the hero's fist too
-  const P = HAND_POSE, cp = sign ? P.hound : poseS > 0.5 ? P.wind : P[ELEM_IDS[elem]];
-  poseHand(rig, 'right', m > 0.5 ? P.cup : P.relax, cp, k, drawing || sign ? 0 : clamp(curl * 2 - 1, 0, 1) * k, 0); poseHand(rig, 'left', P.relax, o > 0.5 ? P.cup : P.fire, k * (0.75 + 0.25 * o), o * 0.25, 2.4);
+  const P = HAND_POSE, cp = sign ? P.hound : poseS > 0.5 ? P.wind : Hk > 0.4 ? P.cup : P[ELEM_IDS[elem]];
+  poseHand(rig, 'right', m > 0.5 ? P.cup : P.relax, cp, k, drawing || sign ? 0 : clamp(curl * 2 - 1, 0, 1) * k, 0); poseHand(rig, 'left', P.relax, o > 0.5 || Hk > 0.4 ? P.cup : P.fire, k * (0.75 + 0.25 * o), o * 0.25, 2.4);
 }
 
 async function loadVRM(url, label, cast = null) {   // cast: one of our own heroes, or null for a file the player brought

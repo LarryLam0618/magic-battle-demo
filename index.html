@@ -76,6 +76,9 @@
           <tr><th>冰霜</th><td>右手爪形</td><td>按住 E</td></tr>
           <tr><th>墨刃</th><td>右手食指加中指，喺空中寫字：寫成點，斬出去就係嗰個形狀。放低手指係提筆，好快再舉起就寫下一筆</td><td>按住 Q 拖滑鼠寫一筆，放開再撳寫下一筆</td></tr>
           <tr><th>神犬</th><td>右手扮狗仔：食指同尾指豎起做耳仔，中指、無名指同拇指掂埋做嘴</td><td>R</td></tr>
+          <tr><th>瞬移</th><td>右手「👌」：拇指掂食指，其他三隻手指伸直。指住想去嘅地方，鬆開就到；握拳就取消</td><td>按住 Z 揀位，放手就到</td></tr>
+          <tr><th>傳送門</th><td>雙手「👌」放埋一齊，再向兩邊拉開。行入幅畫就去到對面</td><td>B</td></tr>
+          <tr><th>留白</th><td>雙手掌心相對，好似抱住個波，抱住一秒</td><td>H</td></tr>
           <tr><th>天雷</th><td>右手食指指天再向下劈</td><td>T</td></tr>
         </table>
         <p>魔物身上發光嘅顏色，就係佢怕嘅屬性，打中雙倍傷害。兩種屬性連住打會有<b>元素反應</b>：水加雷「感電」、火加風「炎嵐」、水加火「蒸氣爆發」、冰加土「碎冰」、火加雷「雷爆」、水加冰「冰封」。被打中前一刻閃避，時間會變慢兼回 MP。</p>
@@ -175,7 +178,7 @@
 // No build step: edit a file, reload the page.
 // Always pick up the latest stylesheet (the local server lets browsers cache it).
 document.querySelector('link[href^="css/style.css"]').href = `css/style.css?v=${Date.now()}`;
-const FILES = ["core.js", "icons.js", "render.js", "places.js", "paint.js", "world.js", "effects.js", "mirror.js", "scenery.js", "turf.js", "remains.js", "fx-audio.js", "vfx.js", "smoke.js", "stone.js", "spells.js", "homing.js", "beasts.js", "monsters.js", "wilds.js", "game.js", "gestures.js", "input.js", "gait.js", "character.js", "cast.js", "skills.js", "thunder.js", "blade.js", "rift.js", "boss.js", "town.js", "peak.js", "emperor.js", "cinema.js", "arcana.js", "reactions.js", "hero.js", "anime.js", "outfit.js", "hound.js", "bite.js", "movement.js", "flight.js", "duel.js", "twin.js", "sea.js", "self.js", "net.js", "mate.js", "coop.js", "perf.js", "debug.js", "map.js", "main.js"];
+const FILES = ["core.js", "icons.js", "render.js", "places.js", "paint.js", "world.js", "effects.js", "mirror.js", "scenery.js", "turf.js", "remains.js", "fx-audio.js", "vfx.js", "smoke.js", "stone.js", "spells.js", "homing.js", "beasts.js", "monsters.js", "wilds.js", "game.js", "gestures.js", "input.js", "gait.js", "character.js", "cast.js", "skills.js", "thunder.js", "blade.js", "rift.js", "boss.js", "town.js", "peak.js", "emperor.js", "cinema.js", "arcana.js", "reactions.js", "hero.js", "anime.js", "outfit.js", "hound.js", "bite.js", "movement.js", "flight.js", "duel.js", "twin.js", "sea.js", "space.js", "blank.js", "self.js", "net.js", "mate.js", "coop.js", "perf.js", "debug.js", "map.js", "main.js"];
 const texts = await Promise.all(FILES.map(async (f) => {
   const r = await fetch(`js/${f}`, { cache: 'no-cache' });
   if (!r.ok) throw new Error(`Could not load js/${f} (${r.status})`);

@@ -9,6 +9,9 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyR' && !e.repeat) callHound('R');
   if (e.code === 'KeyE') frost.key = true;
   if (e.code === 'KeyX') fly.key = true;
+  if (e.code === 'KeyZ' && !e.repeat) hop.key = true;
+  if (e.code === 'KeyH' && !e.repeat) askFor('blank', '留白', () => castBlank('H'));
+  if (e.code === 'KeyB' && !e.repeat) askFor('gate', '傳送門', () => openGates('B'));
   if (e.key === 'Shift' && !e.repeat) dodge(move.keyL ? -1 : move.keyR ? 1 : move.lastDir, 'Shift', !walkFree || move.keyL || move.keyR ? 0 : move.keyF ? 1 : move.keyB ? -1 : 0);
   if (e.code === 'KeyA') { move.keyL = true; move.lastDir = -1; }
   if (e.code === 'KeyD') { move.keyR = true; move.lastDir = 1; }
@@ -21,6 +24,7 @@ addEventListener('keyup', (e) => {
   if (e.code === 'Space' && keyCharging) { keyCharging = false; fire('空白鍵'); }
   if (e.code === 'KeyE') frost.key = false;
   if (e.code === 'KeyX') fly.key = false;
+  if (e.code === 'KeyZ' && hop.key) { hop.key = false; askFor('hop', '瞬移', () => hopGo('Z')); }
   if (e.code === 'KeyA') move.keyL = false;
   if (e.code === 'KeyD') move.keyR = false;
   if (e.code === 'KeyW') move.keyF = false;
@@ -28,7 +32,7 @@ addEventListener('keyup', (e) => {
   if (e.code === 'KeyQ') { slash.q = false; if (slash.src === 'mouse') slashRelease('Q'); }
 });
 addEventListener('blur', () => {   // another window took over: the key-up will never arrive, so let go of everything held
-  keyCharging = mouseCharging = frost.key = fly.key = ward.mouse = move.keyL = move.keyR = move.keyF = move.keyB = false;
+  keyCharging = mouseCharging = frost.key = fly.key = hop.key = ward.mouse = move.keyL = move.keyR = move.keyF = move.keyB = false;
   if (slash.q) { slash.q = false; if (slash.src === 'mouse') slashRelease('Q'); }
 });
 let mouseDownT = 0;
@@ -111,6 +115,7 @@ function analyzeCaster(lm, wl, now, hound = false) {
   hand.x = palmX.add(1 - cx / 5, now); hand.y = palmY.add(cy / 5, now);
   if (g === 'open') hand.openAt = now;
   if (g === 'point' || g === 'sword' || r.now.point > 0.45) hand.tip = { x: 1 - lm[8].x, y: lm[8].y, t: now };   // what the finger points at on the map
+  if (g === 'pinch' || r.now.pinch) hand.scaleHist = [];   // thumb and first finger together: choosing a place, not pushing
   if (g === 'lift' || r.now.lift > 0.4) { hand.liftAt = now; hand.scaleHist = []; } trackLift('c', g === 'lift', hand.x, hand.y, now);   // 🫴 held out level, as if lifting something = fly
   // ⚡ a flick with the index finger = lightning. The fingertip is measured in hand lengths, so a turn of the wrist is enough and the distance to the camera does not matter
   const H = hand.posHist = hand.posHist || [], one = g === 'point' || r.now.point > 0.55; if (one) hand.pointAt = now;
@@ -131,6 +136,7 @@ function analyzeCaster(lm, wl, now, hound = false) {
 }
 function analyzeSelector(lm, wl, now) {
   const A = video.videoWidth / video.videoHeight || 4 / 3, r = pickerRead.look(lm, wl, A, now, false); let n = 0; pickerRead.out.forEach((v) => { if (v > 0.5) n++; }); selector.count = n;
+  pinchHand.size = r.size; if (pickerRead.name === 'pinch' || r.now.pinch) { ward.hand = false; selector.last = -1; return; }   // it holds one side of the scroll
   trackLift('s', pickerRead.name === 'lift', 1 - (lm[0].x + lm[9].x) / 2, (lm[0].y + lm[9].y) / 2, now); if (pickerRead.name === 'lift' || r.now.lift > 0.4) { ward.hand = false; selector.last = -1; return; }   // 🫴 this hand can do the flying while the other one casts
   // 🛡️ all five fingers (thumb out too) = ward; four fingers with the thumb tucked = wind
   selector.thumb = clamp((selector.thumb || 0) + (r.thumbOut ? 1 : -1) * Math.min(track.gap, 100) / 90, -1, 1); ward.hand = n === 4 && selector.thumb > (ward.hand ? -0.5 : 0);
@@ -172,7 +178,7 @@ function useHands(res, now) {
   const { caster, picker } = giveRoles(hs, now), draw = (lm, line, dot, w, rad) => { drawer.drawConnectors(lm, HandLandmarker.HAND_CONNECTIONS, { color: line, lineWidth: w }); drawer.drawLandmarks(lm, { color: '#ffffff', fillColor: dot, lineWidth: 1, radius: rad }); };
   if (caster) {
     hand.present = true; analyzeCaster(caster.lm, caster.wl, now, caster.hound);
-    const col = hand.gesture === 'open' ? ELEMS[elem].css : hand.gesture === 'fist' ? '#3f7bff' : hand.gesture === 'hound' ? '#ffcf5a' : hand.gesture === 'lift' ? '#8dffc8' : '#c8f6ff'; draw(caster.lm, col, col, 4, 3);
+    const col = hand.gesture === 'open' ? ELEMS[elem].css : hand.gesture === 'fist' ? '#3f7bff' : hand.gesture === 'hound' || hand.gesture === 'pinch' ? '#ffcf5a' : hand.gesture === 'lift' ? '#8dffc8' : '#c8f6ff'; draw(caster.lm, col, col, 4, 3);
     const bad = handTrouble(caster.lm, hand.size); coachSay(bad || SIGN_NAMES[hand.gesture] || '', !!bad);
   } else if (hand.present && now - hand.seenAt > 230) {   // gone for good, not just for a look or two
     hand.lostAt = now; hand.present = false; hand.gesture = 'none'; hand.scaleHist = []; hand.clawT = 0; frost.hand = false; casterRead.reset(); if (slash.drawing && slash.src === 'hand') slashRelease('劍指');
@@ -180,7 +186,7 @@ function useHands(res, now) {
   if (!hand.present) coachSay(coach.dark ? '⚠️ 光線太暗，開多盞燈' : SIGN_NAMES.none, coach.dark);
   if (picker) { selector.present = true; selector.seenAt = now; if (picker.hound) { ward.hand = false; selector.last = -1; } else analyzeSelector(picker.lm, picker.wl, now); draw(picker.lm, '#ffd166', '#ffd166', 3, 2); }
   else if (now - (selector.seenAt || 0) > 230) { selector.present = false; ward.hand = false; selector.last = -1; pickerRead.reset(); }
-  trackBothHandsDown(now, caster ? caster.y : null, picker ? picker.y : null);   // 🧱 both hands pushed down
+  trackPinch(caster, picker, now); trackHold(caster, picker, now); if (hold3.k > 0) coachSay('⚪ 抱圓・留白'); if (hold3.k <= 0) trackBothHandsDown(now, caster ? caster.y : null, picker ? picker.y : null);   // 🧱 both hands pushed down
 }
 
 /* ======================= Start screen & boot ======================= */

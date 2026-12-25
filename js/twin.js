@@ -6,11 +6,11 @@
 // To draw it costs little: body, hair and everything worn stiffly are welded into one mesh with one paint; only what really hangs stays cloth.
 const twin = { on: false, of: null, rig: null, body: null, cloths: [], tails: [], legs: [], names: [], bones: [], spot: new THREE.Vector3(), yaw: 0, y: 0, pitch: 0, curl: 0, wind: 0, asked: false, h: 0, ghosts: [], gi: 0, seenAt: 0 };
 // what the hero's pose is made from, and the double's own set of it
-const selfBags = () => [[move, {}], [fly, {}], [feet, {}], [slash, {}], [hound, {}], [cine, {}], [aim, {}]], selfNums = () => ({ charge: 0, overcharge: 0, recoil: 0, cast: null, elem: 0, poseK: 0, poseO: 0, poseM: 0, poseS: 0 });
-const LENT = selfBags(), lentNums = selfNums(), [tMove, tFly, tFeet, tSlash, tHound, tCine, tAim] = LENT.map((p) => p[1]);
+const selfBags = () => [[move, {}], [fly, {}], [feet, {}], [slash, {}], [hound, {}], [cine, {}], [aim, {}], [gather, {}]], selfNums = () => ({ charge: 0, overcharge: 0, recoil: 0, cast: null, elem: 0, poseK: 0, poseO: 0, poseM: 0, poseS: 0 });
+const LENT = selfBags(), lentNums = selfNums(), [tMove, tFly, tFeet, tSlash, tHound, tCine, tAim, tGather] = LENT.map((p) => p[1]);
 function freshSelf(bags, nums) {
-  const [tMove, tFly, tFeet, tSlash, tHound, tCine, tAim] = bags.map((p) => p[1]); Object.assign(tMove, { x: 0, z: 0, vx: 0, vz: 0, px: 0, pz: 0, ax: 0, az: 0, aR: 0, aF: 0, go: false, dashT: 0, dashDir: 0, dashX: 0, dashZ: 0, dashK: 0, run: 0, ph: 0, brake: 0, way: 1.5, side: 1, back: false, tilt: 0, lx: 0, lz: 0, lag: 0 });
-  Object.assign(tFly, { h: 0, v: 0, k: 0, look: 0, lean: 0, bank: 0, lag: 0 }); Object.assign(tFeet, { w: 1, first: true, yaw: 0, left: newFoot(), right: newFoot() }); Object.assign(tSlash, { drawing: false, poseT: 0, px: 0, py: 0 }); Object.assign(tHound, { poseT: 0 }); Object.assign(tCine, { t: -1, dur: 1 }); Object.assign(tAim, { yaw: 0, pitch: 0 });
+  const [tMove, tFly, tFeet, tSlash, tHound, tCine, tAim, tGather] = bags.map((p) => p[1]); Object.assign(tMove, { x: 0, z: 0, vx: 0, vz: 0, px: 0, pz: 0, ax: 0, az: 0, aR: 0, aF: 0, go: false, dashT: 0, dashDir: 0, dashX: 0, dashZ: 0, dashK: 0, run: 0, ph: 0, brake: 0, way: 1.5, side: 1, back: false, tilt: 0, lx: 0, lz: 0, lag: 0 });
+  Object.assign(tFly, { h: 0, v: 0, k: 0, look: 0, lean: 0, bank: 0, lag: 0 }); Object.assign(tFeet, { w: 1, first: true, yaw: 0, left: newFoot(), right: newFoot() }); Object.assign(tSlash, { drawing: false, poseT: 0, px: 0, py: 0 }); Object.assign(tHound, { poseT: 0 }); Object.assign(tCine, { t: -1, dur: 1 }); Object.assign(tAim, { yaw: 0, pitch: 0 }); Object.assign(tGather, { t: 0, k: 0, go: 0 });
   Object.assign(nums, { charge: 0, overcharge: 0, recoil: 0, cast: null, poseK: 0, poseO: 0, poseM: 0, poseS: 0 });
 }
 function freshTwin() { freshSelf(LENT, lentNums); Object.assign(twin, { h: 0, asked: false, pitch: 0, curl: 0, wind: 0 }); }

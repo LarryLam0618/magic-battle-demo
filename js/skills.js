@@ -11,8 +11,11 @@ const SKILLS = [
   { key: 'hound', kb: 'R', icon: '🐕', name: '神犬', keys: 'R', gesture: '狗仔手勢：食指同尾指豎起，中指、無名指同拇指掂埋', cost: 40, cd: 14 },
   { key: 'dodge', kb: 'Shift', icon: '💨', name: '閃避', keys: 'WASD 走位・Shift 閃避', gesture: '前傾行前、後仰行後、側身行兩邊，快速側身閃避', cost: 0, cd: 1.2 },
   { key: 'fly', kb: 'X', icon: '🕊️', name: '飛行', keys: '按住 X', gesture: '掌心向上，手指打橫，好似拎起嘢咁；停定就一路升，收返隻手就滑翔落嚟', cost: 1, cd: 0 },
+  { key: 'hop', kb: 'Z', icon: '🖌️', name: '瞬移', keys: '按住 Z 揀位，放手就到', gesture: '右手拇指同食指掂埋、其餘三指豎起（👌）揀位，放開就到', cost: 14, cd: 3 },
+  { key: 'gate', kb: 'B', icon: '🚪', name: '傳送門', keys: 'B', gesture: '雙手都做 👌，好似揸住幅畫咁向兩邊拉開', cost: 24, cd: 9 },
+  { key: 'blank', kb: 'H', icon: '⚪', name: '留白', keys: 'H', gesture: '雙手張開、掌心相對，好似抱住個波，停一停', cost: 60, cd: 22 },
 ];
-const skillCd = { thunder: 0, ward: 0, wall: 0, frost: 0, slash: 0, sky: 0, hound: 0, dodge: 0, fly: 0 };
+const skillCd = { thunder: 0, ward: 0, wall: 0, frost: 0, slash: 0, sky: 0, hound: 0, dodge: 0, fly: 0, hop: 0, gate: 0, blank: 0 };
 $('skills').innerHTML = SKILLS.map((s) => `<div class="sk" data-k="${s.key}" title="${s.gesture}｜${s.keys}"><span>${icon(s.key)}</span><i></i><b>${s.kb}</b><small>${s.name}</small></div>`).join('');
 const skDivs = Object.fromEntries([...document.querySelectorAll('.sk')].map((d) => [d.dataset.k, d]));
 // a dry crack that tears into three, the body of the thunder under it, and a tail that rolls away
@@ -186,7 +189,7 @@ function updateSkills(dt, rawDt, now) {
   updateZaps(rawDt); updateWard(rawDt, now); updateWalls(dt); updateFrost(dt, rawDt);
   for (const s of SKILLS) {
     const d = skDivs[s.key], cd = skillCd[s.key];
-    d.classList.toggle('on', (s.key === 'ward' && ward.k > 0.5) || (s.key === 'frost' && frost.active) || (s.key === 'fly' && fly.h > 0.1));
+    d.classList.toggle('on', (s.key === 'ward' && ward.k > 0.5) || (s.key === 'frost' && frost.active) || (s.key === 'fly' && fly.h > 0.1) || (s.key === 'hop' && hop.on) || (s.key === 'gate' && gateOn()));
     d.classList.toggle('low', player.mp < s.cost);
     d.style.setProperty('--cd', s.cd ? (cd / s.cd).toFixed(3) : 0);
   }
